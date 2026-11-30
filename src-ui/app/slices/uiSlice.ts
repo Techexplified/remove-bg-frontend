@@ -23,6 +23,7 @@ interface UIState {
   sessionUseCount: number;  // tracks successful feature uses this session (for review prompt)
   showExitIntent: boolean;  // set true when paywall dismissed without upgrade
   previewReturnSection?: SectionId;
+  editReturnSection?: SectionId;
 }
 
 const initialState: UIState = {
@@ -37,13 +38,20 @@ const initialState: UIState = {
   sessionUseCount: 0,
   showExitIntent: false,
   previewReturnSection: "features",
+  editReturnSection: "features",
 };
 
 const uiSlice = createSlice({
   name: "ui",
   initialState,
   reducers: {
-    setSection: (s, a: PayloadAction<SectionId>) => { s.activeSection = a.payload; s.modal = { kind: "none" }; },
+    setSection: (s, a: PayloadAction<SectionId>) => {
+      if (a.payload === "edit_studio" && s.activeSection !== "edit_studio") {
+        s.editReturnSection = s.activeSection;
+      }
+      s.activeSection = a.payload;
+      s.modal = { kind: "none" };
+    },
     setAIFeature: (s, a: PayloadAction<FeatureId | null>) => { s.activeAIFeature = a.payload; },
     openModal: (s, a: PayloadAction<{ kind: ModalKind; featureId?: FeatureId; context?: ModalContext }>) => { s.modal = a.payload; },
     closeModal: (s) => { s.modal = { kind: "none" }; },

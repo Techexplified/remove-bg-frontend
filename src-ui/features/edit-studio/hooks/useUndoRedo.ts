@@ -1,9 +1,12 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import type { EditSnapshot } from "../types";
 
 const MAX_HISTORY = 25;
 
 export function useUndoRedo(initialSnapshot: EditSnapshot) {
+  const initialSnapshotRef = useRef<EditSnapshot>(initialSnapshot);
+  initialSnapshotRef.current = initialSnapshot;
+
   const [undoStack, setUndoStack] = useState<EditSnapshot[]>([]);
   const [redoStack, setRedoStack] = useState<EditSnapshot[]>([]);
   const [current, setCurrent] = useState<EditSnapshot>(initialSnapshot);
@@ -68,6 +71,13 @@ export function useUndoRedo(initialSnapshot: EditSnapshot) {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [undo, redo]);
 
+  // Reset history stacks and restore snapshot (used when switching images)
+  const reset = useCallback((newSnapshot?: EditSnapshot) => {
+    setUndoStack([]);
+    setRedoStack([]);
+    setCurrent(newSnapshot ?? initialSnapshotRef.current);
+  }, []);
+
   const canUndo = undoStack.length > 0;
   const canRedo = redoStack.length > 0;
 
@@ -77,6 +87,7 @@ export function useUndoRedo(initialSnapshot: EditSnapshot) {
     pushSnapshot,
     undo,
     redo,
+    reset,
     canUndo,
     canRedo,
   };

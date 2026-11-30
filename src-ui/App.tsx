@@ -31,7 +31,7 @@ import { ReviewPrompt } from "./shared/components/feedback/ReviewPrompt";
 import { PluginBridgeProvider, usePluginBridgeContext } from "./shared/context/PluginBridgeContext";
 import { useCheckoutWatcher } from "./shared/hooks/useCheckoutWatcher";
 import { loadPlanStatus, deductCredits } from "./app/slices/statusSlice";
-import { setOriginalUrl, setPreviewUrl, setUploadedImage } from "./app/slices/figmaSlice";
+import { setOriginalUrl, setPreviewUrl, setUploadedImage, setUserIdentity } from "./app/slices/figmaSlice";
 import { runFeature, resetSession, ApiError } from "./shared/api/client";
 import { removeBackgroundLocal } from "./shared/utils/fallbackRemoval";
 import { ALL_FEATURES, PRIMARY_FEATURE } from "./shared/types/featureData";
@@ -454,7 +454,11 @@ function AppReady() {
               onRemoveBackground={handleQuickRemoveBg}
             />
           )}
-          {activeSection === "settings" && <SettingsScreen />}
+          {(activeSection === "settings" || activeSection === "account") && (
+            <SettingsScreen initialTab="account" />
+          )}
+          {activeSection === "help" && <SettingsScreen initialTab="help" />}
+          {activeSection === "legal" && <SettingsScreen initialTab="legal" />}
           {activeSection === "batch" && <BatchProcessScreen />}
           {activeSection === "batch_results" && <BatchResultsScreen />}
           {activeSection === "resize_export" && <ResizeExportScreen />}
@@ -497,6 +501,7 @@ function AppReady() {
 // ── Root shell — handles startup, waits for Figma bridge ──
 function AppShell() {
   const dispatch = useAppDispatch();
+  const userId = useAppSelector(s => s.figma.userId);
   const hasReceivedUserId = useAppSelector(s => s.figma.hasReceivedUserId);
   // BUG-07 fix: use the shared context bridge instead of creating a new hook instance.
   // Previously AppShell and AppReady each called usePluginBridge(), registering
@@ -510,39 +515,49 @@ function AppShell() {
     resetSession();
   }, []);
 
-  // Faster retry getting user ID at 250ms if handshake didn't arrive immediately
+  // Proactive retry getting user ID at 250ms and 1500ms if handshake didn't arrive immediately
   useEffect(() => {
     if (hasReceivedUserId) return;
-    const retry = setTimeout(() => bridge.requestUserIdRetry(), 250);
-    return () => clearTimeout(retry);
+    const retry1 = setTimeout(() => bridge.requestUserIdRetry(), 250);
+    const retry2 = setTimeout(() => bridge.requestUserIdRetry(), 1500);
+    return () => {
+      clearTimeout(retry1);
+      clearTimeout(retry2);
+    };
   }, [hasReceivedUserId, bridge]);
 
-  // Once user identity is available (from cache or handshake), revalidate status in background
-  const hasFetchedRef = useRef(false);
+  // Revalidate status in background whenever userId is ready or changes to a different account
+  const lastFetchedUserIdRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!hasReceivedUserId) return;
-    if (hasFetchedRef.current) return;
-    hasFetchedRef.current = true;
+    if (!hasReceivedUserId || !userId) return;
+    if (lastFetchedUserIdRef.current === userId) return;
+    lastFetchedUserIdRef.current = userId;
+    resetSession();
     dispatch(loadPlanStatus());
-  }, [hasReceivedUserId, dispatch]);
+  }, [hasReceivedUserId, userId, dispatch]);
 
-  // Fallback timer: if Figma message hasn't arrived within 1.2s, generate fallback identity so UI opens
+  // Dev fallback: in standalone browser environment (e.g. Vite dev on localhost outside Figma),
+  // automatically create a mock user after 1.2s so local development UI still renders.
   useEffect(() => {
     if (hasReceivedUserId) return;
-    const fallbackTimer = setTimeout(() => {
+    const isStandalone = typeof window !== "undefined" && window.parent === window;
+    if (!isStandalone) return;
+
+    const devFallbackTimer = setTimeout(() => {
       let uid = "";
       try {
-        uid = localStorage.getItem("removebg_cached_user_id") || localStorage.getItem("removebg_anon_user_id") || localStorage.getItem("zerobg_anon_user_id") || "";
+        uid = localStorage.getItem("removebg_cached_user_id") || localStorage.getItem("removebg_anon_user_id") || "";
         if (!uid) {
-          uid = `anon_${Math.random().toString(36).substring(2, 9)}_${Date.now().toString(36)}`;
+          uid = `dev_anon_${Math.random().toString(36).substring(2, 9)}`;
           localStorage.setItem("removebg_anon_user_id", uid);
         }
       } catch {
-        uid = `anon_${Date.now().toString(36)}`;
+        uid = `dev_anon_${Date.now().toString(36)}`;
       }
-      dispatch({ type: "figma/setUserIdentity", payload: { userId: uid, displayName: "Figma User" } });
+      dispatch(setUserIdentity({ userId: uid, displayName: "Dev User" }));
     }, 1200);
-    return () => clearTimeout(fallbackTimer);
+
+    return () => clearTimeout(devFallbackTimer);
   }, [hasReceivedUserId, dispatch]);
 
   // The UI is ready immediately once user identity is established.
@@ -552,15 +567,24 @@ function AppShell() {
   const [timedOut, setTimedOut] = React.useState(false);
 
   useEffect(() => {
-    if (isReady) return;
+    if (isReady) {
+      setTimedOut(false);
+      return;
+    }
     const t = setTimeout(() => setTimedOut(true), 6000);
     return () => clearTimeout(t);
   }, [isReady]);
 
+  const handleRetry = useCallback(() => {
+    setTimedOut(false);
+    bridge.requestUserIdRetry();
+    dispatch(loadPlanStatus());
+  }, [bridge, dispatch]);
+
   return (
     <div className="app">
       {!isReady && !timedOut && <LoadingScreen />}
-      {!isReady && timedOut && <ErrorScreen onRetry={() => { bridge.requestUserIdRetry(); dispatch(loadPlanStatus()); }} />}
+      {!isReady && timedOut && <ErrorScreen onRetry={handleRetry} />}
       {isReady && <AppReady />}
     </div>
   );

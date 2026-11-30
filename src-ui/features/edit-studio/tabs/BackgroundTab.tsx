@@ -1,4 +1,4 @@
-import { useState, useRef, type ChangeEvent } from "react";
+import { useState, useRef, useEffect, type ChangeEvent } from "react";
 import { Upload, Check, ArrowLeftRight, RotateCcw, Plus, RefreshCw } from "lucide-react";
 import { StudioSlider } from "../components/StudioSlider";
 import type { BackgroundConfig, BackgroundKind, GradientConfig } from "../types";
@@ -89,6 +89,58 @@ export function BackgroundTab({ background, onChange, onCommit }: Props) {
   });
 
   const [gradientSource, setGradientSource] = useState<"custom" | "preset">("preset");
+
+  // Re-sync local UI indicators whenever background prop changes externally (e.g., Undo/Redo/Reset)
+  useEffect(() => {
+    if (background.kind === "color") {
+      if (background.color === "transparent") {
+        setColorSource("original");
+        setImageFileName(null);
+      } else {
+        const isCurated = SOLID_COLORS.some(
+          (c) => c.value.toLowerCase() === background.color.toLowerCase()
+        );
+        if (isCurated) {
+          if (colorSource === "custom" && customColor?.toLowerCase() === background.color.toLowerCase()) {
+            // Keep explicit custom selection if user picked a color matching a curated swatch
+          } else {
+            setColorSource("curated");
+          }
+        } else {
+          setColorSource("custom");
+          setCustomColor(background.color);
+        }
+      }
+    } else if (background.kind === "gradient") {
+      const isPreset = GRADIENT_PRESETS.some(
+        (p) =>
+          p.start.toLowerCase() === background.gradient.start.toLowerCase() &&
+          p.end.toLowerCase() === background.gradient.end.toLowerCase() &&
+          p.angle === background.gradient.angle
+      );
+      if (isPreset) {
+        if (gradientSource !== "custom") {
+          setGradientSource("preset");
+        }
+      } else {
+        setGradientSource("custom");
+        setHasCustomGradient(true);
+      }
+    }
+    if (!background.imageSrc) {
+      setImageFileName(null);
+    }
+  }, [
+    background.kind,
+    background.color,
+    background.gradient.start,
+    background.gradient.end,
+    background.gradient.angle,
+    background.imageSrc,
+    colorSource,
+    customColor,
+    gradientSource,
+  ]);
 
   const handleKindChange = (kind: BackgroundKind) => {
     const updated = { ...background, kind };

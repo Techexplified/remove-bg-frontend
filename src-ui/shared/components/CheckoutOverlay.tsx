@@ -25,7 +25,7 @@ export function CheckoutOverlay() {
 
   const handleViewReceipt = () => {
     dispatch(setCheckoutOverlay({ visible: false, type: overlay.type, stage: overlay.stage }));
-    dispatch(setSection("account"));
+    dispatch(setSection("settings"));
   };
 
   return (

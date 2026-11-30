@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from "react";
+import { useRef, useEffect } from "react";
 import { Link, Unlink } from "lucide-react";
 import type { ResizeConfig, ResizePreset, ExportFormat, FitMode } from "../types";
 
@@ -15,9 +15,8 @@ const PRESETS: { id: ResizePreset; label: string; width: number; height: number 
 ];
 
 export function ResizeTab({ resize, onChange, onCommit }: Props) {
-  const [mode, setMode] = useState<"ready-made" | "custom">(() =>
-    resize.preset === "custom" ? "custom" : "ready-made"
-  );
+  // Derive mode directly from resize.preset so Undo/Redo never desyncs the UI toggle
+  const mode: "ready-made" | "custom" = resize.preset === "custom" ? "custom" : "ready-made";
 
   // Store the active aspect ratio so clearing input fields doesn't lose the ratio
   const ratioRef = useRef<number>(
@@ -36,7 +35,6 @@ export function ResizeTab({ resize, onChange, onCommit }: Props) {
   }, [resize.width, resize.height]);
 
   const handleModeChange = (newMode: "ready-made" | "custom") => {
-    setMode(newMode);
     if (newMode === "ready-made" && resize.preset === "custom") {
       handlePresetSelect("original");
     } else if (newMode === "custom") {

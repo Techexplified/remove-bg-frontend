@@ -55,6 +55,7 @@ export function EditCanvas({
   const [cursorPos, setCursorPos] = useState<{ x: number; y: number } | null>(null);
   const bgImageRef = useRef<HTMLImageElement | null>(null);
   const maskImageRef = useRef<HTMLImageElement | null>(null);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
 
   // Load source foreground image and resolve natural dimensions immediately
   useEffect(() => {
@@ -280,10 +281,22 @@ export function EditCanvas({
     };
   };
 
+  const commitSelectionMask = () => {
+    if (!isDrawing) return;
+    setIsDrawing(false);
+    lastPointRef.current = null;
+
+    const selCanvas = selectionCanvasRef.current;
+    if (selCanvas) {
+      onSelectionMaskChange(selCanvas.toDataURL());
+    }
+  };
+
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
     if (!isRemoveBrushActive) return;
     updateCursorPos(e);
     setIsDrawing(true);
+    lastPointRef.current = null;
     drawSelectionStroke(e);
   };
 
@@ -294,13 +307,7 @@ export function EditCanvas({
   };
 
   const handleMouseUp = () => {
-    if (!isDrawing) return;
-    setIsDrawing(false);
-
-    const selCanvas = selectionCanvasRef.current;
-    if (selCanvas) {
-      onSelectionMaskChange(selCanvas.toDataURL());
-    }
+    commitSelectionMask();
   };
 
   const drawSelectionStroke = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -317,11 +324,25 @@ export function EditCanvas({
     const canvasRadius = removeState.brushSize * scaleX;
 
     ctx.save();
-    ctx.fillStyle = "rgba(244, 63, 94, 0.45)"; // Translucent coral/pink highlight
-    ctx.beginPath();
-    ctx.arc(coords.x, coords.y, canvasRadius, 0, Math.PI * 2);
-    ctx.fill();
+    const lastPoint = lastPointRef.current;
+    if (lastPoint) {
+      ctx.strokeStyle = "rgba(244, 63, 94, 0.45)"; // Translucent coral/pink highlight
+      ctx.lineWidth = canvasRadius * 2;
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.beginPath();
+      ctx.moveTo(lastPoint.x, lastPoint.y);
+      ctx.lineTo(coords.x, coords.y);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = "rgba(244, 63, 94, 0.45)";
+      ctx.beginPath();
+      ctx.arc(coords.x, coords.y, canvasRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
+
+    lastPointRef.current = coords;
   };
 
   const handleZoomIn = () => setZoom((z) => Math.min(250, z + 25));
@@ -376,7 +397,7 @@ export function EditCanvas({
       className={`edit-studio-canvas-container ${isRemoveBrushActive ? "brush-mode" : ""}`}
       onMouseMove={updateCursorPos}
       onMouseLeave={() => {
-        setIsDrawing(false);
+        commitSelectionMask();
         setCursorPos(null);
       }}
     >

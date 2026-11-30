@@ -19,7 +19,7 @@ import {
 } from "../../app/slices/figmaSlice";
 import { runFeature } from "../../shared/api/client";
 import { removeBackgroundLocal } from "../../shared/utils/fallbackRemoval";
-import { refundCredits } from "../../app/slices/statusSlice";
+import { refundCredits, loadPlanStatus } from "../../app/slices/statusSlice";
 import { usePluginBridgeContext } from "../../shared/context/PluginBridgeContext";
 import { exportBatchAsZip } from "./utils/zipExporter";
 import { generateThumbnailDataUrl } from "../../shared/utils/thumbnailHelper";
@@ -39,7 +39,7 @@ export function BatchResultsScreen() {
   // Spendable credits calculation
   const plan = status?.plan ?? "free";
   const spendable = !status
-    ? 3
+    ? 0
     : status.credits + (plan === "pro" ? status.topupCreditsPro : status.topupCreditsStarter);
 
   // ── Concurrent Processing Worker Queue (Max 2 Parallel) ──
@@ -47,6 +47,8 @@ export function BatchResultsScreen() {
   const isMountedRef = useRef(true);
   const statusRef = useRef(status);
   statusRef.current = status;
+  const batchItemsRef = useRef(batchResultItems);
+  batchItemsRef.current = batchResultItems;
 
   useEffect(() => {
     isMountedRef.current = true;
@@ -147,8 +149,12 @@ export function BatchResultsScreen() {
       () => worker()
     );
 
-    Promise.all(workers);
-  }, []);
+    Promise.all(workers).then(() => {
+      if (isMountedRef.current) {
+        dispatch(loadPlanStatus());
+      }
+    });
+  }, [dispatch]);
 
   const totalCount = batchResultItems.length;
   const isAllComplete =
@@ -156,8 +162,17 @@ export function BatchResultsScreen() {
     batchResultItems.every((item) => item.status === "done" || item.status === "error");
   const doneCount = batchResultItems.filter((i) => i.status === "done").length;
 
+  const hasSyncedCompleteRef = useRef(false);
+  useEffect(() => {
+    if (isAllComplete && !hasSyncedCompleteRef.current) {
+      hasSyncedCompleteRef.current = true;
+      dispatch(loadPlanStatus());
+    }
+  }, [isAllComplete, dispatch]);
+
   // ── Navigation: Back to Home ──
   const handleBackToHome = () => {
+    dispatch(loadPlanStatus());
     dispatch(setSection("features"));
   };
 

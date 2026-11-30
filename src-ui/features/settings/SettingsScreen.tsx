@@ -23,13 +23,17 @@ const FEATURE_CHECKBOXES = [
 
 export type SettingsTab = "account" | "help" | "legal" | "feedback";
 
-export function SettingsScreen() {
+interface SettingsScreenProps {
+  initialTab?: SettingsTab;
+}
+
+export function SettingsScreen({ initialTab = "account" }: SettingsScreenProps) {
   const dispatch = useAppDispatch();
   const status = useAppSelector((s) => s.status.data);
   const bridge = usePluginBridgeContext();
   const checkoutWatcher = useCheckoutWatcher();
 
-  const [activeTab, setActiveTab] = useState<SettingsTab>("account");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
 
   // Preference state
   const [selectedFeatures, setSelectedFeatures] = useState<string[]>(

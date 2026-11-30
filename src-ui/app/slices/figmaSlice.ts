@@ -57,7 +57,7 @@ const CACHED_DISPLAY_NAME_KEY = "removebg_cached_display_name";
 
 function loadCachedUser(): { userId: string | null; displayName: string | null } {
   try {
-    const uid = localStorage.getItem(CACHED_USER_ID_KEY) || localStorage.getItem("removebg_anon_user_id") || localStorage.getItem("zerobg_anon_user_id");
+    const uid = localStorage.getItem(CACHED_USER_ID_KEY);
     const name = localStorage.getItem(CACHED_DISPLAY_NAME_KEY);
     if (uid) {
       const w = window as unknown as { __figmaUserId?: string | null; __figmaDisplayName?: string };

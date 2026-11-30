@@ -6,6 +6,7 @@ import {
   ApiError,
 } from "../../shared/api/client";
 import type { PlanStatus, CheckoutResponse, PackId } from "../../shared/types/api";
+import { PLAN_LIMITS } from "../../shared/types/featureData";
 
 // Plain thunks — NOT RTK Query. Each one just calls the module-level apiFetch
 // client directly. No cache, no tags, no header-building middleware that can
@@ -78,6 +79,7 @@ interface StatusState {
   loading: boolean;
   error: string | null;
   hasSyncedWithServer: boolean;
+  topupDeductedCount: number;
 }
 
 const initialState: StatusState = {
@@ -85,6 +87,7 @@ const initialState: StatusState = {
   loading: false,
   error: null,
   hasSyncedWithServer: false,
+  topupDeductedCount: 0,
 };
 
 const statusSlice = createSlice({
@@ -103,18 +106,45 @@ const statusSlice = createSlice({
         } else {
           const remaining = amount - s.data.credits;
           s.data.credits = 0;
-          if (s.data.plan === "pro") {
-            s.data.topupCreditsPro = Math.max(0, s.data.topupCreditsPro - remaining);
-          } else {
-            s.data.topupCreditsStarter = Math.max(0, s.data.topupCreditsStarter - remaining);
-          }
+          s.data.topupCreditsStarter = Math.max(0, s.data.topupCreditsStarter - remaining);
+          s.topupDeductedCount = (s.topupDeductedCount || 0) + remaining;
         }
         saveCachedPlanStatus(s.data);
       }
     },
-    refundCredits: (s, a: PayloadAction<number>) => {
+    refundCredits: (s, a: PayloadAction<number | { amount: number; pool?: "topup" | "monthly" }>) => {
       if (s.data) {
-        s.data.credits += a.payload;
+        const amount = typeof a.payload === "number" ? a.payload : a.payload.amount;
+        const preferredPool = typeof a.payload === "object" ? a.payload.pool : undefined;
+        const plan = s.data.plan;
+        const planMax = PLAN_LIMITS[plan] ?? 50;
+
+        if (preferredPool === "topup") {
+          s.data.topupCreditsStarter += amount;
+        } else if (preferredPool === "monthly") {
+          s.data.credits += amount;
+        } else {
+          // Intelligent refund: if recent deductions came from topup, restore to topup first
+          const topupToRestore = Math.min(amount, s.topupDeductedCount || 0);
+          const monthlyToRestore = amount - topupToRestore;
+
+          if (topupToRestore > 0) {
+            s.data.topupCreditsStarter += topupToRestore;
+            s.topupDeductedCount = Math.max(0, (s.topupDeductedCount || 0) - topupToRestore);
+          }
+
+          if (monthlyToRestore > 0) {
+            // If monthly credits would exceed the plan cap, put the overflow into topup
+            const availableMonthlySpace = Math.max(0, planMax - s.data.credits);
+            const toMonthly = Math.min(monthlyToRestore, availableMonthlySpace);
+            const toTopup = monthlyToRestore - toMonthly;
+
+            s.data.credits += toMonthly;
+            if (toTopup > 0) {
+              s.data.topupCreditsStarter += toTopup;
+            }
+          }
+        }
         saveCachedPlanStatus(s.data);
       }
     },
@@ -129,6 +159,7 @@ const statusSlice = createSlice({
         s.loading = false;
         s.hasSyncedWithServer = true;
         s.data = a.payload;
+        s.topupDeductedCount = 0;
         saveCachedPlanStatus(a.payload);
       })
       .addCase(loadPlanStatus.rejected, (s, a) => {

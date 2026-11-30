@@ -29,7 +29,7 @@ export function PreviewScreen() {
   // Spendable credits calculation
   const plan = status?.plan ?? "free";
   const spendable = !status
-    ? 3
+    ? 0
     : status.credits + (plan === "pro" ? status.topupCreditsPro : status.topupCreditsStarter);
 
   // Interactive View States

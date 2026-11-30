@@ -1,4 +1,4 @@
-import { Zap, Clock, User, FlaskConical } from "lucide-react";
+import { Zap, Clock, User /*, FlaskConical */ } from "lucide-react";
 import logoIcon from "../../../assets/icon-small-transparent.png";
 
 interface Props {
@@ -14,7 +14,7 @@ export function HomeHeader({
   onHistoryClick,
   onProfileClick,
   onCreditsClick,
-  onPlaygroundClick,
+  onPlaygroundClick: _onPlaygroundClick,
 }: Props) {
   return (
     <header className="home-v2-header">

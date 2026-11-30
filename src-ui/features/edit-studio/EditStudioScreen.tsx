@@ -50,6 +50,7 @@ export function EditStudioScreen() {
   const status = useAppSelector((s) => s.status.data);
   const editingImage = useAppSelector((s) => s.figma.editingImage);
   const selection = useAppSelector((s) => s.figma.selection);
+  const editReturnSection = useAppSelector((s) => s.ui.editReturnSection);
 
   const isFreePlan = status?.plan === "free";
 
@@ -93,7 +94,7 @@ export function EditStudioScreen() {
   };
 
   // Dual-Stack Undo / Redo Hook
-  const { current, setCurrent, pushSnapshot, undo, redo, canUndo, canRedo } =
+  const { current, setCurrent, pushSnapshot, undo, redo, reset, canUndo, canRedo } =
     useUndoRedo(initialSnapshot);
 
   // Auto-fit: Update dimensions immediately when natural image size is resolved
@@ -115,7 +116,7 @@ export function EditStudioScreen() {
 
   // ── Nav Handlers ──
   const handleBack = () => {
-    dispatch(setSection("features"));
+    dispatch(setSection(editReturnSection || "features"));
   };
 
   const handleUpgradeClick = () => {
@@ -129,6 +130,22 @@ export function EditStudioScreen() {
     setRemoveState({
       hasSelection: false,
       brushSize: 30,
+    });
+    reset({
+      adjustments: DEFAULT_ADJUSTMENTS,
+      background: DEFAULT_BACKGROUND,
+      filter: DEFAULT_FILTER,
+      resize: {
+        width: 800,
+        height: 800,
+        originalWidth: 800,
+        originalHeight: 800,
+        lockAspect: true,
+        preset: "original",
+        format: "png",
+        fitMode: "fill",
+      },
+      maskDataUrl: null,
     });
   };
 
@@ -163,8 +180,9 @@ export function EditStudioScreen() {
   const handleExecuteRemove = async () => {
     if (!selectionMaskDataUrl) return;
 
-    const targetW = current.resize.width || 800;
-    const targetH = current.resize.height || 800;
+    // Merge masks at natural image dimensions so resize presets never distort selection alignment
+    const targetW = editingImage?.width || current.resize.originalWidth || 800;
+    const targetH = editingImage?.height || current.resize.originalHeight || 800;
     const mergeCanvas = document.createElement("canvas");
     mergeCanvas.width = targetW;
     mergeCanvas.height = targetH;
@@ -205,7 +223,10 @@ export function EditStudioScreen() {
 
   // ── Composite Offscreen Canvas for Download or Apply ──
   const renderCompositedCanvas = useCallback(
-    async (stripPremium = false): Promise<HTMLCanvasElement | null> => {
+    async (
+      stripPremium = false,
+      targetFormat?: "png" | "jpg" | "webp"
+    ): Promise<HTMLCanvasElement | null> => {
       if (!editingImage?.previewUrl) return null;
 
       const outCanvas = document.createElement("canvas");
@@ -215,6 +236,17 @@ export function EditStudioScreen() {
       outCanvas.height = targetH;
       const ctx = outCanvas.getContext("2d");
       if (!ctx) return null;
+
+      // Composite transparent cutouts onto a clean white backdrop when exporting as JPG
+      if (targetFormat === "jpg") {
+        const isTransparentBg =
+          stripPremium ||
+          (current.background.kind === "color" && current.background.color === "transparent");
+        if (isTransparentBg) {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, targetW, targetH);
+        }
+      }
 
       // 1. Draw Background Layer onto outCanvas (only if not stripPremium)
       if (!stripPremium) {
@@ -265,103 +297,48 @@ export function EditStudioScreen() {
         }
       }
 
-    // 2. Offscreen Foreground Canvas (isolates erase mask to foreground only)
-    const fgCanvas = document.createElement("canvas");
-    fgCanvas.width = targetW;
-    fgCanvas.height = targetH;
-    const fgCtx = fgCanvas.getContext("2d");
-    if (!fgCtx) return outCanvas;
+      // 2. Offscreen Foreground Canvas (isolates erase mask to foreground only)
+      const fgCanvas = document.createElement("canvas");
+      fgCanvas.width = targetW;
+      fgCanvas.height = targetH;
+      const fgCtx = fgCanvas.getContext("2d");
+      if (!fgCtx) return outCanvas;
 
-    // Filter & Tone Adjustments
-    const filterCss = getFilterCss(current.filter.id, current.filter.strength);
-    const b = typeof current.adjustments?.brightness === "number" ? current.adjustments.brightness : 100;
-    const c = typeof current.adjustments?.contrast === "number" ? current.adjustments.contrast : 100;
-    const s = typeof current.adjustments?.saturation === "number" ? current.adjustments.saturation : 100;
-    const o = typeof current.adjustments?.opacity === "number" ? current.adjustments.opacity : 100;
+      // Filter & Tone Adjustments
+      const filterCss = getFilterCss(current.filter.id, current.filter.strength);
+      const b = typeof current.adjustments?.brightness === "number" ? current.adjustments.brightness : 100;
+      const c = typeof current.adjustments?.contrast === "number" ? current.adjustments.contrast : 100;
+      const s = typeof current.adjustments?.saturation === "number" ? current.adjustments.saturation : 100;
+      const o = typeof current.adjustments?.opacity === "number" ? current.adjustments.opacity : 100;
 
-    const adjParts: string[] = [];
-    if (b !== 100) adjParts.push(`brightness(${b}%)`);
-    if (c !== 100) adjParts.push(`contrast(${c}%)`);
-    if (s !== 100) adjParts.push(`saturate(${s}%)`);
-    if (o !== 100) adjParts.push(`opacity(${o}%)`);
-    const adjCss = adjParts.join(" ");
+      const adjParts: string[] = [];
+      if (b !== 100) adjParts.push(`brightness(${b}%)`);
+      if (c !== 100) adjParts.push(`contrast(${c}%)`);
+      if (s !== 100) adjParts.push(`saturate(${s}%)`);
+      if (o !== 100) adjParts.push(`opacity(${o}%)`);
+      const adjCss = adjParts.join(" ");
 
-    const combinedFilter =
-      adjCss && filterCss
-        ? `${adjCss} ${filterCss}`
-        : adjCss || filterCss || "none";
-    fgCtx.filter = combinedFilter;
+      const combinedFilter =
+        adjCss && filterCss
+          ? `${adjCss} ${filterCss}`
+          : adjCss || filterCss || "none";
+      fgCtx.filter = combinedFilter;
 
-    // 3. Draw Foreground Image onto fgCanvas
-    await new Promise<void>((resolve) => {
-      const fgImg = new Image();
-      fgImg.crossOrigin = "anonymous";
-      fgImg.src = editingImage.previewUrl;
-      fgImg.onload = () => {
-        fgCtx.save();
-        const origW = fgImg.naturalWidth;
-        const origH = fgImg.naturalHeight;
-        const origRatio = origW / origH;
-        const targetRatio = targetW / targetH;
-        const fitMode = current.resize.fitMode || "fill";
-
-        if (fitMode === "fit") {
-          // FIT MODE: Entire image is preserved, centered on target canvas
-          let dw = targetW;
-          let dh = targetH;
-          let dx = 0;
-          let dy = 0;
-
-          if (Math.abs(origRatio - targetRatio) > 0.01) {
-            if (targetRatio > origRatio) {
-              // Canvas is wider than image -> pillarbox (centered horizontally)
-              dw = targetH * origRatio;
-              dx = (targetW - dw) / 2;
-            } else {
-              // Canvas is taller than image -> letterbox (centered vertically)
-              dh = targetW / origRatio;
-              dy = (targetH - dh) / 2;
-            }
-          }
-          fgCtx.drawImage(fgImg, 0, 0, origW, origH, dx, dy, dw, dh);
-        } else {
-          // FILL MODE: Zoom and crop to fill target canvas
-          let sx = 0,
-            sy = 0,
-            sw = origW,
-            sh = origH;
-          if (Math.abs(origRatio - targetRatio) > 0.01) {
-            if (targetRatio > origRatio) {
-              sh = origW / targetRatio;
-              sy = (origH - sh) / 2;
-            } else {
-              sw = origH * targetRatio;
-              sx = (origW - sw) / 2;
-            }
-          }
-          fgCtx.drawImage(fgImg, sx, sy, sw, sh, 0, 0, targetW, targetH);
-        }
-        fgCtx.restore();
-        resolve();
-      };
-      fgImg.onerror = () => resolve();
-    });
-
-    // 4. Draw Erase Mask on fgCanvas ONLY (erases foreground subject, NOT background)
-    if (current.maskDataUrl) {
+      // 3. Draw Foreground Image onto fgCanvas
       await new Promise<void>((resolve) => {
-        const maskImg = new Image();
-        maskImg.src = current.maskDataUrl!;
-        maskImg.onload = () => {
+        const fgImg = new Image();
+        fgImg.crossOrigin = "anonymous";
+        fgImg.src = editingImage.previewUrl;
+        fgImg.onload = () => {
           fgCtx.save();
-          fgCtx.globalCompositeOperation = "destination-out";
-          const origW = maskImg.naturalWidth;
-          const origH = maskImg.naturalHeight;
+          const origW = fgImg.naturalWidth;
+          const origH = fgImg.naturalHeight;
           const origRatio = origW / origH;
           const targetRatio = targetW / targetH;
           const fitMode = current.resize.fitMode || "fill";
 
           if (fitMode === "fit") {
+            // FIT MODE: Entire image is preserved, centered on target canvas
             let dw = targetW;
             let dh = targetH;
             let dx = 0;
@@ -369,15 +346,18 @@ export function EditStudioScreen() {
 
             if (Math.abs(origRatio - targetRatio) > 0.01) {
               if (targetRatio > origRatio) {
+                // Canvas is wider than image -> pillarbox (centered horizontally)
                 dw = targetH * origRatio;
                 dx = (targetW - dw) / 2;
               } else {
+                // Canvas is taller than image -> letterbox (centered vertically)
                 dh = targetW / origRatio;
                 dy = (targetH - dh) / 2;
               }
             }
-            fgCtx.drawImage(maskImg, 0, 0, origW, origH, dx, dy, dw, dh);
+            fgCtx.drawImage(fgImg, 0, 0, origW, origH, dx, dy, dw, dh);
           } else {
+            // FILL MODE: Zoom and crop to fill target canvas
             let sx = 0,
               sy = 0,
               sw = origW,
@@ -391,20 +371,72 @@ export function EditStudioScreen() {
                 sx = (origW - sw) / 2;
               }
             }
-            fgCtx.drawImage(maskImg, sx, sy, sw, sh, 0, 0, targetW, targetH);
+            fgCtx.drawImage(fgImg, sx, sy, sw, sh, 0, 0, targetW, targetH);
           }
           fgCtx.restore();
           resolve();
         };
-        maskImg.onerror = () => resolve();
+        fgImg.onerror = () => resolve();
       });
-    }
 
-    // 5. Draw Foreground Layer on top of Background Layer on outCanvas
-    ctx.drawImage(fgCanvas, 0, 0, targetW, targetH);
+      // 4. Draw Erase Mask on fgCanvas ONLY (erases foreground subject, NOT background)
+      if (current.maskDataUrl) {
+        await new Promise<void>((resolve) => {
+          const maskImg = new Image();
+          maskImg.src = current.maskDataUrl!;
+          maskImg.onload = () => {
+            fgCtx.save();
+            fgCtx.globalCompositeOperation = "destination-out";
+            const origW = maskImg.naturalWidth;
+            const origH = maskImg.naturalHeight;
+            const origRatio = origW / origH;
+            const targetRatio = targetW / targetH;
+            const fitMode = current.resize.fitMode || "fill";
 
-    return outCanvas;
-  }, [editingImage, current]);
+            if (fitMode === "fit") {
+              let dw = targetW;
+              let dh = targetH;
+              let dx = 0;
+              let dy = 0;
+
+              if (Math.abs(origRatio - targetRatio) > 0.01) {
+                if (targetRatio > origRatio) {
+                  dw = targetH * origRatio;
+                  dx = (targetW - dw) / 2;
+                } else {
+                  dh = targetW / origRatio;
+                  dy = (targetH - dh) / 2;
+                }
+              }
+              fgCtx.drawImage(maskImg, 0, 0, origW, origH, dx, dy, dw, dh);
+            } else {
+              let sx = 0,
+                sy = 0,
+                sw = origW,
+                sh = origH;
+              if (Math.abs(origRatio - targetRatio) > 0.01) {
+                if (targetRatio > origRatio) {
+                  sh = origW / targetRatio;
+                  sy = (origH - sh) / 2;
+                } else {
+                  sw = origH * targetRatio;
+                  sx = (origW - sw) / 2;
+                }
+              }
+              fgCtx.drawImage(maskImg, sx, sy, sw, sh, 0, 0, targetW, targetH);
+            }
+            fgCtx.restore();
+            resolve();
+          };
+          maskImg.onerror = () => resolve();
+        });
+      }
+
+      // 5. Draw Foreground Layer on top of Background Layer on outCanvas
+      ctx.drawImage(fgCanvas, 0, 0, targetW, targetH);
+
+      return outCanvas;
+    }, [editingImage, current]);
 
   const hasCustomBackground =
     (current.background.kind === "color" && current.background.color !== "transparent") ||
@@ -419,12 +451,13 @@ export function EditStudioScreen() {
   const hasPremiumFeaturesActive = isFreePlan && (hasCustomBackground || hasCustomResize);
 
   const performApply = async (stripPremium = false) => {
-    const canvas = await renderCompositedCanvas(stripPremium);
+    const canvas = await renderCompositedCanvas(stripPremium, "png");
     if (!canvas) return;
 
     setIsApplying(true);
     try {
-      const format = (!stripPremium && current.resize.format === "jpg") ? "image/jpeg" : "image/png";
+      // Always insert PNG into Figma so transparency is preserved without black artifacts
+      const format = "image/png";
 
       canvas.toBlob(
         async (blob) => {
@@ -467,7 +500,8 @@ export function EditStudioScreen() {
   };
 
   const performDownload = async (stripPremium = false) => {
-    const canvas = await renderCompositedCanvas(stripPremium);
+    const format = (!stripPremium && current.resize.format) || "png";
+    const canvas = await renderCompositedCanvas(stripPremium, format);
     if (!canvas) {
       dispatch(
         addToast({
@@ -480,7 +514,6 @@ export function EditStudioScreen() {
       return;
     }
 
-    const format = (!stripPremium && current.resize.format) || "png";
     const mime =
       format === "webp" ? "image/webp" : format === "jpg" ? "image/jpeg" : "image/png";
 
