@@ -87,12 +87,14 @@ function AppReady() {
   const hasSyncedWithServer = useAppSelector(s => s.status.hasSyncedWithServer);
   const checkoutWatcher = useCheckoutWatcher();
   const checkoutOverlay = useAppSelector(s => s.ui.checkoutOverlay);
+  const topupStage = useAppSelector(s => s.ui.topupCheckout.stage);
 
   useEffect(() => {
-    if (!checkoutOverlay.visible && checkoutWatcher.isWatching) {
+    const isTopupWaiting = modal.kind === "topup" && topupStage === "waiting";
+    if (!checkoutOverlay.visible && !isTopupWaiting && checkoutWatcher.isWatching) {
       checkoutWatcher.stop();
     }
-  }, [checkoutOverlay.visible, checkoutWatcher]);
+  }, [checkoutOverlay.visible, modal.kind, topupStage, checkoutWatcher]);
 
   const bridge = usePluginBridgeContext();
   const lastFeatureRef = useRef<FeatureDef | null>(null);

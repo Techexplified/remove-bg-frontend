@@ -208,6 +208,14 @@ export function AccountScreen({
                 </span>
               }
             />
+            <SubRow
+              label="Top-Up Credits"
+              value={
+                <span style={{ color: "#0f172a", fontWeight: 700 }}>
+                  {spendableTopup} {spendableTopup === 1 ? "credit" : "credits"}
+                </span>
+              }
+            />
 
             <div className="v2-sub-actions-row">
               <button
