@@ -16,6 +16,7 @@ interface TopUpCheckoutState {
   packId: PackId;
   checkoutUrl: string | null;
   addedCredits: number;
+  errorMessage?: string | null;
 }
 
 export type ModalContext = "out_of_credits" | "upgrade" | "apply_premium";
@@ -45,7 +46,7 @@ const initialState: UIState = {
   lastRunFeatureId: null,
   lastRunOptions: {},
   checkoutOverlay: { visible: false, type: "topup", stage: "verifying" },
-  topupCheckout: { stage: "pick", packId: "small", checkoutUrl: null, addedCredits: 55 },
+  topupCheckout: { stage: "pick", packId: "small", checkoutUrl: null, addedCredits: 55, errorMessage: null },
   sessionUseCount: 0,
   showExitIntent: false,
   previewReturnSection: "features",
@@ -72,6 +73,7 @@ const uiSlice = createSlice({
           packId: "small",
           checkoutUrl: null,
           addedCredits: 55,
+          errorMessage: null,
         };
       }
     },

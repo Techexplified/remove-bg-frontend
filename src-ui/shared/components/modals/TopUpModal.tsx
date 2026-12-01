@@ -23,12 +23,15 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
   const plan = planStatus?.plan ?? "free";
+  const spendable =
+    (planStatus?.credits ?? 0) +
+    (plan === "pro" ? (planStatus?.topupCreditsPro ?? 0) : (planStatus?.topupCreditsStarter ?? 0));
+
   // Top-Up modals are strictly for Starter plan users
   if (plan !== "starter") {
     return null;
   }
 
-  const spendable = (planStatus?.credits ?? 0) + (planStatus?.topupCreditsStarter ?? 0);
   const isOutOfCredits = modalContext === "out_of_credits";
   const stage = topupCheckout.stage;
 
@@ -46,14 +49,19 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
     const pack = packs.find((p) => p.id === packId) || packs[0];
     setIsLoading(true);
     setIsDropdownOpen(false);
-    dispatch(setTopupCheckout({ packId, addedCredits: pack.credits }));
+    dispatch(setTopupCheckout({ packId, addedCredits: pack.credits, errorMessage: null }));
 
     try {
       const r = await dispatch(initTopUp(packId)).unwrap();
-      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: r.checkoutUrl }));
+      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: r.checkoutUrl, errorMessage: null }));
       onCheckoutOpen(r.checkoutUrl, "topup");
-    } catch {
-      dispatch(setTopupCheckout({ stage: "failed" }));
+    } catch (err) {
+      dispatch(
+        setTopupCheckout({
+          stage: "failed",
+          errorMessage: typeof err === "string" ? err : "Could not start top-up checkout.",
+        })
+      );
     } finally {
       setIsLoading(false);
     }
@@ -174,7 +182,7 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
               {renderPackSelector()}
 
               <p className="topup-v2-helper-note">
-                Top-ups add extra credits to your Starter plan.
+                Valid for 60 days from purchase · Used automatically after monthly credits.
               </p>
 
               <button
@@ -271,9 +279,12 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
                 <X size={18} strokeWidth={2.4} />
               </div>
 
-              <h2 className="topup-v2-title">Payment didn't go through</h2>
+              <h2 className="topup-v2-title">
+                {topupCheckout.errorMessage ? "Checkout unavailable" : "Payment didn't go through"}
+              </h2>
               <p className="topup-v2-subtitle">
-                The checkout wasn't completed, so no credits were added. You can try again.
+                {topupCheckout.errorMessage ??
+                  "The checkout wasn't completed, so no credits were added. You can try again."}
               </p>
 
               {renderPackSelector()}

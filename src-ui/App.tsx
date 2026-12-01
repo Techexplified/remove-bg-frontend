@@ -248,7 +248,7 @@ function AppReady() {
       // Increment successful feature use count (for 3rd-use review prompt)
       dispatch(incrementUseCount());
 
-      if (status.credits >= feature.credits && feature.credits > 0) {
+      if (spendable >= feature.credits && feature.credits > 0) {
         dispatch(deductCredits(feature.credits));
       }
 
@@ -269,8 +269,9 @@ function AppReady() {
       // 3. Image Too Large
       const isImageTooLarge = msg.toLowerCase().includes("too large") || code === "image_too_large" || code === "image_too_large_for_upscale";
 
-      // 4. AI Service Down
-      const isAiDown = code === "feature_provider_error" || code === "pro_features_locked" || status_code === 503 || status_code === 504;
+      // 4. Credit / AI Service Down
+      const isCreditServiceDown = code === "credit_service_unavailable";
+      const isAiDown = !isCreditServiceDown && (code === "feature_provider_error" || code === "pro_features_locked" || status_code === 503 || status_code === 504);
 
       // 5. Out of credits
       const isOutOfCredits = code === "insufficient_credits" || msg.toLowerCase().includes("credits") || msg.toLowerCase().includes("run out");
@@ -284,6 +285,11 @@ function AppReady() {
         toast("error", "Format not supported", "Please use JPEG, PNG, or WebP files.");
       } else if (isImageTooLarge) {
         toast("error", "Image is too large", "Maximum size is 25 MB. Please compress and retry.");
+      } else if (isCreditServiceDown) {
+        toast("error", "Credit service unavailable", "Could not verify your credits right now. No credits were deducted — please retry.", {
+          label: "Retry",
+          action: "retry",
+        });
       } else if (isAiDown) {
         toast("error", "AI service is down", "Our AI provider is temporarily unavailable. Credits preserved.");
       } else if (isOutOfCredits) {
@@ -368,12 +374,22 @@ function AppReady() {
     if (type === "topup") {
       dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: url }));
       checkoutWatcher.start(baseline, {
-        isSatisfied: (_, after) => after.topupCreditsStarter > baseline.topupCreditsStarter,
+        // LEGACY CHECK PRESERVED FOR PRODUCTION REFERENCE:
+        // isSatisfied: (_, after) => after.topupCreditsStarter > baseline.topupCreditsStarter,
+        isSatisfied: (_, after) => {
+          const prevSpendable =
+            baseline.credits +
+            (baseline.plan === "pro" ? baseline.topupCreditsPro : baseline.topupCreditsStarter);
+          const nextSpendable =
+            after.credits +
+            (after.plan === "pro" ? after.topupCreditsPro : after.topupCreditsStarter);
+          return nextSpendable > prevSpendable;
+        },
         onSettled: (outcome) => {
           if (outcome === "confirmed") {
-            dispatch(setTopupCheckout({ stage: "success" }));
+            dispatch(setTopupCheckout({ stage: "success", errorMessage: null }));
           } else if (outcome === "timed_out") {
-            dispatch(setTopupCheckout({ stage: "failed" }));
+            dispatch(setTopupCheckout({ stage: "failed", errorMessage: null }));
           } else {
             dispatch(closeModal());
           }

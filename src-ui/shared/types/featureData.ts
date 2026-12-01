@@ -71,7 +71,7 @@ export const IMAGE_STUDIO_FEATURES: FeatureDef[] = [
 ];
 
 export const PLAN_RANK: Record<string, number> = { free: 0, starter: 1, pro: 2 };
-export const PLAN_LIMITS: Record<string, number> = { free: 3, starter: 50, pro: 200 };
+export const PLAN_LIMITS: Record<string, number> = { free: 3, starter: 50, pro: 300 };
 
 export function isFeatureUnlocked(feature: FeatureDef, plan: string): boolean {
   return PLAN_RANK[plan] >= PLAN_RANK[feature.minPlan];
@@ -169,7 +169,7 @@ export const FAQ_DATA = [
   {
     category: "Refunds",
     question: "I bought a top-up credit pack. Can I get a refund on that?",
-    answer: "Top-up credit packs are non-refundable once any credits from the pack have been used. Unused top-up credits remain in your account and never expire as long as you maintain an active subscription."
+    answer: "Top-up credit packs are non-refundable once any credits from the pack have been used. Unused top-up credits remain valid for 60 days from purchase (as long as you maintain an active subscription) and are used automatically after your monthly plan credits run out."
   },
   {
     category: "Refunds",

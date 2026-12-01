@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { Image as ImageIcon, AlertCircle, Loader, CheckCircle2, ZoomIn, ZoomOut, Download, Sparkles, Expand } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { setSection } from "../../app/slices/uiSlice";
+import { PLAN_LIMITS } from "../../shared/types/featureData";
 import type { SelectionNodeRef } from "../../shared/types/messages";
 import { ImageViewerModal } from "../../shared/components/modals/ImageViewerModal";
 import { ToolboxNavTabs, ToolboxTabId } from "./tabs/ToolboxNavTabs";
@@ -350,7 +351,6 @@ export function ToolboxScreen({
 
   // Credits calculation
   const planStatus = useAppSelector(s => s.status.data);
-  const PLAN_LIMITS: Record<string, number> = { free: 3, starter: 50, pro: 200 };
   const plan = planStatus?.plan ?? "free";
   const totalAllotted = PLAN_LIMITS[plan] ?? 3;
   const spendable = !planStatus ? 0 : (planStatus.credits + (plan === "pro" ? planStatus.topupCreditsPro : planStatus.topupCreditsStarter));

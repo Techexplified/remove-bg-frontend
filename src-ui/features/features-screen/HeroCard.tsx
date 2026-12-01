@@ -72,6 +72,11 @@ export function HeroCard({ onManagePlan, onTopUp, watching, onStopWatching }: Pr
               ● Active
             </span>
           )}
+          {status.plan !== "free" && status.lowBalance && (
+            <span className="badge" style={{ background: "rgba(245, 158, 11, 0.2)", color: "#fcd34d", border: "1px solid rgba(245, 158, 11, 0.35)", fontSize: "9px", textTransform: "none", padding: "2px 7px" }}>
+              Low balance
+            </span>
+          )}
           {status.plan !== "free" && daysLeft > 0 && (
             <span className="badge" style={{ background: "#fbbf24", color: "#000", border: "none", fontSize: "9px", textTransform: "none", padding: "2px 7px" }}>
               {daysLeft} days left

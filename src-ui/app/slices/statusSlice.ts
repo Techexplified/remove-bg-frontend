@@ -90,6 +90,10 @@ const initialState: StatusState = {
   topupDeductedCount: 0,
 };
 
+function topupPoolKey(plan: string | undefined): "topupCreditsPro" | "topupCreditsStarter" {
+  return plan === "pro" ? "topupCreditsPro" : "topupCreditsStarter";
+}
+
 const statusSlice = createSlice({
   name: "status",
   initialState,
@@ -101,12 +105,13 @@ const statusSlice = createSlice({
     deductCredits: (s, a: PayloadAction<number>) => {
       if (s.data) {
         const amount = a.payload;
+        const poolKey = topupPoolKey(s.data.plan);
         if (s.data.credits >= amount) {
           s.data.credits -= amount;
         } else {
           const remaining = amount - s.data.credits;
           s.data.credits = 0;
-          s.data.topupCreditsStarter = Math.max(0, s.data.topupCreditsStarter - remaining);
+          s.data[poolKey] = Math.max(0, s.data[poolKey] - remaining);
           s.topupDeductedCount = (s.topupDeductedCount || 0) + remaining;
         }
         saveCachedPlanStatus(s.data);
@@ -117,10 +122,11 @@ const statusSlice = createSlice({
         const amount = typeof a.payload === "number" ? a.payload : a.payload.amount;
         const preferredPool = typeof a.payload === "object" ? a.payload.pool : undefined;
         const plan = s.data.plan;
+        const poolKey = topupPoolKey(plan);
         const planMax = PLAN_LIMITS[plan] ?? 50;
 
         if (preferredPool === "topup") {
-          s.data.topupCreditsStarter += amount;
+          s.data[poolKey] += amount;
         } else if (preferredPool === "monthly") {
           s.data.credits += amount;
         } else {
@@ -129,7 +135,7 @@ const statusSlice = createSlice({
           const monthlyToRestore = amount - topupToRestore;
 
           if (topupToRestore > 0) {
-            s.data.topupCreditsStarter += topupToRestore;
+            s.data[poolKey] += topupToRestore;
             s.topupDeductedCount = Math.max(0, (s.topupDeductedCount || 0) - topupToRestore);
           }
 
@@ -141,7 +147,7 @@ const statusSlice = createSlice({
 
             s.data.credits += toMonthly;
             if (toTopup > 0) {
-              s.data.topupCreditsStarter += toTopup;
+              s.data[poolKey] += toTopup;
             }
           }
         }

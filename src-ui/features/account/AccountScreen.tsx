@@ -126,7 +126,12 @@ export function AccountScreen({
           <div className="v2-hero-divider" />
 
           <div className="v2-hero-plan-section">
-            <span className="v2-hero-plan-label">YOUR PLAN</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
+              <span className="v2-hero-plan-label">YOUR PLAN</span>
+              {status?.lowBalance && !isFree && (
+                <span className="v2-low-balance-chip">Low credits</span>
+              )}
+            </div>
             <div className="v2-hero-credits-title">
               {monthlyCredits} {monthlyCredits === 1 ? "credit" : "credits"} left
             </div>

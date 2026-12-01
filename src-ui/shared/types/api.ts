@@ -15,6 +15,9 @@ export interface PlanStatus {
   canBuyTopup: boolean;
   scheduledPlanChange: "starter" | "pro" | null;
   scheduledCancelAt: string | null; // non-null = cancelled but access until this date
+  lowBalance?: boolean;
+  overageCredits?: number;
+  dodoLedgerEnabled?: boolean;
   sessionToken: string;
   /** When true: Pro plan, Pro top-ups, and all AI features are server-side locked. */
   featuresLocked: boolean;

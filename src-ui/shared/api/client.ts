@@ -74,8 +74,15 @@ async function apiFetch(path: string, options: RequestInit = {}, isRetry = false
 
   // ── Transient Rate-Limit (429) or Server Cold-Start (503) auto-retry ──
   if ((response.status === 429 || response.status === 503) && !isRetry) {
-    await new Promise((resolve) => setTimeout(resolve, 1200));
-    return apiFetch(path, options, true);
+    let errCode: string | undefined;
+    if (response.status === 503) {
+      const errBody = await response.clone().json().catch(() => null);
+      errCode = errBody?.error ?? errBody?.code;
+    }
+    if (errCode !== "topup_unavailable" && errCode !== "checkout_unavailable") {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return apiFetch(path, options, true);
+    }
   }
 
   return response;
@@ -116,6 +123,9 @@ export async function fetchPlanStatus(): Promise<PlanStatus> {
     canBuyTopup: d.can_buy_topup ?? false,
     scheduledPlanChange: d.scheduled_plan_change ?? null,
     scheduledCancelAt: d.scheduled_cancel_at ?? null,
+    lowBalance: d.low_balance ?? false,
+    overageCredits: d.overage_credits ?? 0,
+    dodoLedgerEnabled: d.dodo_ledger_enabled ?? false,
     sessionToken: d.sessionToken ?? "",
     featuresLocked: d.features_locked === true,
     // AI Trial + Feedback fields
@@ -165,6 +175,7 @@ export async function initCheckout(planId: "starter" | "pro"): Promise<CheckoutR
   if (!response.ok) {
     const e = await parseError(response);
     if (e.code === "already_on_plan") throw new ApiError("You're already on this plan.", response.status, e.code);
+    if (e.code === "checkout_unavailable") throw new ApiError(e.message || "Checkout is not available right now.", response.status, e.code);
     if (e.code === "token_required" || e.code === "invalid_token")
       throw new ApiError("Session expired — reopening plugin.", response.status, e.code);
     throw new ApiError(e.message, response.status, e.code);
@@ -185,6 +196,7 @@ export async function initTopUp(packId: PackId): Promise<{ checkoutUrl: string }
   if (!response.ok) {
     const e = await parseError(response);
     if (e.code === "plan_required") throw new ApiError("Upgrade to Starter or Pro to buy top-up credits.", response.status, e.code);
+    if (e.code === "topup_unavailable") throw new ApiError("Top-up packs are temporarily unavailable right now.", response.status, e.code);
     throw new ApiError(e.message, response.status, e.code);
   }
   const d = await response.json();
@@ -253,6 +265,9 @@ export async function runFeature(
       insufficient_credits: "Not enough credits.",
       pro_plan_required: "This feature needs the Pro plan.",
       feature_provider_error: "Processing failed — your credits were automatically refunded.",
+      credit_service_unavailable: "Credit service temporarily unavailable — your credits weren't charged. Please retry.",
+      topup_unavailable: "Top-up packs are temporarily unavailable right now.",
+      checkout_unavailable: "Plan checkout is not available right now.",
       invalid_shadow_direction: "Invalid shadow direction value.",
       invalid_shadow_intensity: "Shadow intensity must be between 0 and 1.",
       invalid_shadow_spread: "Shadow spread must be small, medium, or large.",
