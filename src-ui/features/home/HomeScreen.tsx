@@ -297,10 +297,10 @@ export function HomeScreen() {
   // ── Action Handlers ──
   const handleRemoveBgClick = () => {
     if (spendable < 1) {
-      if (status?.plan === "free") {
-        dispatch(openModal({ kind: "plan_picker", context: "out_of_credits" }));
+      if (status?.plan === "starter") {
+        dispatch(openModal({ kind: "topup", context: "out_of_credits" }));
       } else {
-        dispatch(openModal({ kind: "topup" }));
+        dispatch(openModal({ kind: "plan_picker", context: "out_of_credits" }));
       }
       return;
     }
@@ -389,10 +389,10 @@ export function HomeScreen() {
 
     if (stagedItems.length >= 2) {
       if (spendable < stagedItems.length) {
-        if (status?.plan === "free") {
-          dispatch(openModal({ kind: "plan_picker", context: "out_of_credits" }));
+        if (status?.plan === "starter") {
+          dispatch(openModal({ kind: "topup", context: "out_of_credits" }));
         } else {
-          dispatch(openModal({ kind: "topup" }));
+          dispatch(openModal({ kind: "plan_picker", context: "out_of_credits" }));
         }
         dispatch(
           addToast({
@@ -459,10 +459,10 @@ export function HomeScreen() {
   };
 
   const handleCreditsClick = () => {
-    if (status?.plan === "free") {
-      dispatch(openModal({ kind: "plan_picker" }));
-    } else {
+    if (status?.plan === "starter") {
       dispatch(openModal({ kind: "topup" }));
+    } else {
+      dispatch(openModal({ kind: "plan_picker" }));
     }
   };
 

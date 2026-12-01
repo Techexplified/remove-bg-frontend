@@ -128,8 +128,8 @@ export const RELIGHTING_MODES = [
 ];
 
 export const TOPUP_PACKS = [
-  { id: "small" as const, label: "Small Pack", starterCredits: 20, proCredits: 100, starterPrice: "$7", proPrice: "$15", badge: "Popular" },
-  { id: "medium" as const, label: "Medium Pack", starterCredits: 50, proCredits: 250, starterPrice: "$17", proPrice: "$36", badge: "Best Value" },
+  { id: "small" as const, label: "Small", starterCredits: 55, proCredits: 100, starterPrice: "$5", proPrice: "$15", badge: "+10% extra" },
+  { id: "medium" as const, label: "Medium", starterCredits: 240, proCredits: 250, starterPrice: "$20", proPrice: "$36", badge: "+20% extra" },
 ];
 
 export const FAQ_DATA = [

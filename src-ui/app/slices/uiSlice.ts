@@ -1,12 +1,21 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import type { SectionId, ModalKind, Toast, ProcessingState } from "../../shared/types/features";
-import type { FeatureId } from "../../shared/types/api";
+import type { FeatureId, PackId } from "../../shared/types/api";
 
 interface CheckoutOverlay {
   visible: boolean;
   type: "plan" | "topup";
   stage: "verifying" | "confirmed" | "failed";
   message?: string;
+}
+
+export type TopUpStage = "pick" | "waiting" | "success" | "failed";
+
+interface TopUpCheckoutState {
+  stage: TopUpStage;
+  packId: PackId;
+  checkoutUrl: string | null;
+  addedCredits: number;
 }
 
 export type ModalContext = "out_of_credits" | "upgrade" | "apply_premium";
@@ -20,6 +29,7 @@ interface UIState {
   lastRunFeatureId: FeatureId | null;
   lastRunOptions: Record<string, string | undefined>;
   checkoutOverlay: CheckoutOverlay;
+  topupCheckout: TopUpCheckoutState;
   sessionUseCount: number;  // tracks successful feature uses this session (for review prompt)
   showExitIntent: boolean;  // set true when paywall dismissed without upgrade
   previewReturnSection?: SectionId;
@@ -35,6 +45,7 @@ const initialState: UIState = {
   lastRunFeatureId: null,
   lastRunOptions: {},
   checkoutOverlay: { visible: false, type: "topup", stage: "verifying" },
+  topupCheckout: { stage: "pick", packId: "small", checkoutUrl: null, addedCredits: 55 },
   sessionUseCount: 0,
   showExitIntent: false,
   previewReturnSection: "features",
@@ -53,7 +64,17 @@ const uiSlice = createSlice({
       s.modal = { kind: "none" };
     },
     setAIFeature: (s, a: PayloadAction<FeatureId | null>) => { s.activeAIFeature = a.payload; },
-    openModal: (s, a: PayloadAction<{ kind: ModalKind; featureId?: FeatureId; context?: ModalContext }>) => { s.modal = a.payload; },
+    openModal: (s, a: PayloadAction<{ kind: ModalKind; featureId?: FeatureId; context?: ModalContext }>) => {
+      s.modal = a.payload;
+      if (a.payload.kind === "topup") {
+        s.topupCheckout = {
+          stage: "pick",
+          packId: "small",
+          checkoutUrl: null,
+          addedCredits: 55,
+        };
+      }
+    },
     closeModal: (s) => { s.modal = { kind: "none" }; },
     setProcessing: (s, a: PayloadAction<ProcessingState>) => { s.processing = a.payload; },
     addToast: (s, a: PayloadAction<Toast>) => { s.toasts.push(a.payload); },
@@ -64,6 +85,9 @@ const uiSlice = createSlice({
     },
     setCheckoutOverlay: (s, a: PayloadAction<Partial<CheckoutOverlay> & { visible: boolean }>) => {
       s.checkoutOverlay = { ...s.checkoutOverlay, ...a.payload };
+    },
+    setTopupCheckout: (s, a: PayloadAction<Partial<TopUpCheckoutState>>) => {
+      s.topupCheckout = { ...s.topupCheckout, ...a.payload };
     },
     incrementUseCount: (s) => { s.sessionUseCount += 1; },
     setShowExitIntent: (s, a: PayloadAction<boolean>) => { s.showExitIntent = a.payload; },
@@ -83,6 +107,7 @@ export const {
   removeToast,
   setLastRun,
   setCheckoutOverlay,
+  setTopupCheckout,
   incrementUseCount,
   setShowExitIntent,
   setPreviewReturnSection,

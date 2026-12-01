@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Provider } from "react-redux";
 import { store } from "./app/store";
 import { useAppDispatch, useAppSelector } from "./app/hooks";
-import { setProcessing, addToast, setLastRun, setCheckoutOverlay, incrementUseCount, setSection, openModal, closeModal } from "./app/slices/uiSlice";
+import { setProcessing, addToast, setLastRun, setCheckoutOverlay, setTopupCheckout, incrementUseCount, setSection, openModal, closeModal } from "./app/slices/uiSlice";
 import { CheckoutOverlay } from "./shared/components/CheckoutOverlay";
 import { ProcessingOverlay } from "./shared/components/ProcessingOverlay";
 import { ToastStack } from "./shared/components/toasts/ToastStack";
@@ -109,6 +109,9 @@ function AppReady() {
       if (status.plan === "free" && spendable === 0) {
         hasAutoOpenedModalRef.current = true;
         dispatch(openModal({ kind: "plan_picker", context: "out_of_credits" }));
+      } else if (status.plan === "starter" && spendable === 0) {
+        hasAutoOpenedModalRef.current = true;
+        dispatch(openModal({ kind: "topup", context: "out_of_credits" }));
       }
     }
   }, [status, hasSyncedWithServer, spendable, dispatch]);
@@ -362,17 +365,28 @@ function AppReady() {
     const baseline = status;
     bridge.openExternal(url);
 
-    // Show the full-screen checkout overlay immediately
+    if (type === "topup") {
+      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: url }));
+      checkoutWatcher.start(baseline, {
+        isSatisfied: (_, after) => after.topupCreditsStarter > baseline.topupCreditsStarter,
+        onSettled: (outcome) => {
+          if (outcome === "confirmed") {
+            dispatch(setTopupCheckout({ stage: "success" }));
+          } else if (outcome === "timed_out") {
+            dispatch(setTopupCheckout({ stage: "failed" }));
+          } else {
+            dispatch(closeModal());
+          }
+        },
+      });
+      return;
+    }
+
+    // Show the full-screen checkout overlay immediately for plan subscriptions
     dispatch(setCheckoutOverlay({ visible: true, type, stage: "verifying" }));
 
     checkoutWatcher.start(baseline, {
-      isSatisfied: type === "topup"
-        ? (_, after) => {
-            const prev = baseline.plan === "pro" ? baseline.topupCreditsPro : baseline.topupCreditsStarter;
-            const curr = after.plan === "pro" ? after.topupCreditsPro : after.topupCreditsStarter;
-            return curr > prev;
-          }
-        : (_, after) => after.plan !== baseline.plan && after.isActive,
+      isSatisfied: (_, after) => after.plan !== baseline.plan && after.isActive,
       onSettled: outcome => {
         if (outcome === "confirmed") {
           dispatch(setCheckoutOverlay({ visible: true, type, stage: "confirmed" }));
@@ -479,7 +493,16 @@ function AppReady() {
       <ExitIntentQuestion />
       <ReviewPrompt openExternal={bridge.openExternal} />
 
-      {modal.kind === "topup" && <TopUpModal onCheckoutOpen={handleCheckoutOpen} />}
+      {modal.kind === "topup" && (
+        <TopUpModal
+          onCheckoutOpen={handleCheckoutOpen}
+          onReopenCheckout={(url) => bridge.openExternal(url)}
+          onCancelWatch={() => {
+            checkoutWatcher.stop();
+            dispatch(closeModal());
+          }}
+        />
+      )}
       {modal.kind === "plan_picker" && (
         <PlanPickerModal
           onCheckoutOpen={handleCheckoutOpen}
