@@ -118,6 +118,9 @@ export async function fetchPlanStatus(): Promise<PlanStatus> {
     credits: d.credits ?? 0,
     topupCreditsStarter: d.topup_credits_starter ?? 0,
     topupCreditsPro: d.topup_credits_pro ?? 0,
+    topupFrozen: d.topup_frozen === true,
+    topupFrozenDaysLeft: d.topup_frozen_days_left ?? null,
+    topupExpiresAt: d.topup_expires_at ?? null,
     daysLeft: d.days_left ?? 0,
     subscriptionEndsAt: d.subscription_ends_at ?? null,
     canBuyTopup: d.can_buy_topup ?? false,
@@ -196,6 +199,7 @@ export async function initTopUp(packId: PackId): Promise<{ checkoutUrl: string }
   if (!response.ok) {
     const e = await parseError(response);
     if (e.code === "plan_required") throw new ApiError("Upgrade to Starter or Pro to buy top-up credits.", response.status, e.code);
+    if (e.code === "cancellation_scheduled") throw new ApiError("Your subscription is scheduled to cancel at cycle end. Reactivate first to buy top-ups.", response.status, e.code);
     if (e.code === "topup_unavailable") throw new ApiError("Top-up packs are temporarily unavailable right now.", response.status, e.code);
     throw new ApiError(e.message, response.status, e.code);
   }
@@ -264,6 +268,8 @@ export async function runFeature(
       unsupported_color_format: "Use a named color (red, blue, white…), not a hex code.",
       insufficient_credits: "Not enough credits.",
       pro_plan_required: "This feature needs the Pro plan.",
+      plan_required: "Subscribe to Starter or Pro to continue using your plan features.",
+      topup_frozen_plan_required: "Your top-up credits are frozen — resubscribe to unlock & use them.",
       feature_provider_error: "Processing failed — your credits were automatically refunded.",
       credit_service_unavailable: "Credit service temporarily unavailable — your credits weren't charged. Please retry.",
       topup_unavailable: "Top-up packs are temporarily unavailable right now.",

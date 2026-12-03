@@ -275,11 +275,23 @@ function AppReady() {
       const isCreditServiceDown = code === "credit_service_unavailable";
       const isAiDown = !isCreditServiceDown && (code === "feature_provider_error" || code === "pro_features_locked" || status_code === 503 || status_code === 504);
 
-      // 5. Out of credits
-      const isOutOfCredits = code === "insufficient_credits" || msg.toLowerCase().includes("credits") || msg.toLowerCase().includes("run out");
+      // 5. Frozen top-up credits require active plan
+      const isTopupFrozen = code === "topup_frozen_plan_required";
 
-      // 6. Subscription Inactive
-      const isSubInactive = code === "subscription_inactive" || msg.toLowerCase().includes("inactive") || (status && !status.isActive && status.plan !== "free");
+      // 6. Out of credits
+      const isOutOfCredits =
+        !isTopupFrozen &&
+        (code === "insufficient_credits" ||
+          msg.toLowerCase().includes("out of credits") ||
+          msg.toLowerCase().includes("not enough credits") ||
+          msg.toLowerCase().includes("run out"));
+
+      // 7. Subscription Inactive
+      const isSubInactive =
+        code === "subscription_inactive" ||
+        code === "plan_required" ||
+        msg.toLowerCase().includes("inactive") ||
+        (status && !status.isActive && status.plan !== "free");
 
       if (isNetworkError) {
         toast("error", "No internet connection", "Check your connection and try again.");
@@ -294,6 +306,11 @@ function AppReady() {
         });
       } else if (isAiDown) {
         toast("error", "AI service is down", "Our AI provider is temporarily unavailable. Credits preserved.");
+      } else if (isTopupFrozen) {
+        toast("warning", "Top-up credits are frozen", "Resubscribe to Starter or Pro to unfreeze and use your saved top-up credits.", {
+          label: "Manage Plan",
+          action: "manage_plan",
+        });
       } else if (isOutOfCredits) {
         toast("warning", "You're out of credits", "Top up to continue processing images.", {
           label: "+ Top Up Credits",

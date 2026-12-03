@@ -10,6 +10,9 @@ export interface PlanStatus {
   credits: number;
   topupCreditsStarter: number;
   topupCreditsPro: number;
+  topupFrozen?: boolean;
+  topupFrozenDaysLeft?: number | null;
+  topupExpiresAt?: string | null;
   daysLeft: number;
   subscriptionEndsAt: string | null;
   canBuyTopup: boolean;

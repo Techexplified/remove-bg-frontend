@@ -167,6 +167,14 @@ export function AccountScreen({
                 <Check size={14} strokeWidth={2.5} className="v2-starter-check-icon" />
                 <span>Unlocks Background and Resize</span>
               </div>
+              {((status?.topupCreditsStarter ?? 0) + (status?.topupCreditsPro ?? 0)) > 0 && (
+                <div className="v2-starter-feature-item" style={{ color: "#1d4ed8", fontWeight: 600 }}>
+                  <span>
+                    ❄ {(status?.topupCreditsStarter ?? 0) + (status?.topupCreditsPro ?? 0)} top-up credits frozen
+                    {status?.topupFrozenDaysLeft ? ` (${status.topupFrozenDaysLeft}d preserved)` : ""} — upgrade to unlock
+                  </span>
+                </div>
+              )}
             </div>
             <button
               type="button"
@@ -222,6 +230,8 @@ export function AccountScreen({
                 type="button"
                 className="v2-topup-btn"
                 onClick={onTopUp}
+                disabled={!status?.canBuyTopup || isCancelling}
+                style={!status?.canBuyTopup || isCancelling ? { opacity: 0.5, cursor: "not-allowed" } : undefined}
               >
                 Top Up
               </button>

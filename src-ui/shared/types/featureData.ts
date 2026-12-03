@@ -206,7 +206,7 @@ export const FAQ_DATA = [
   {
     category: "Cancellation",
     question: "What happens to my top-up credits if I cancel?",
-    answer: "Your top-up credits are not deleted when you cancel. They stay in your account but become locked until you resubscribe. Once you resubscribe to the same plan tier, your top-up credits become available again immediately."
+    answer: "Your unused top-up credits remain active until the end of your current billing period. When the period ends without renewal, any unused top-up credits are frozen (with their remaining 60-day validity preserved) and unlock automatically with their remaining days intact as soon as you resubscribe."
   },
   {
     category: "Cancellation",

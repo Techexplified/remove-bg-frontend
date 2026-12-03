@@ -20,6 +20,7 @@ export function HeroCard({ onManagePlan, onTopUp, watching, onStopWatching }: Pr
 
   const spendableTopup = !status ? 0 : status.plan === "pro" ? status.topupCreditsPro : status.plan === "starter" ? status.topupCreditsStarter : 0;
   const lockedTopup = !status ? 0 : status.plan === "pro" ? status.topupCreditsStarter : status.plan === "starter" ? status.topupCreditsPro : 0;
+  const frozenFreeTopup = status?.plan === "free" ? (status.topupCreditsStarter + status.topupCreditsPro) : 0;
   const monthlyCredits = status?.credits ?? 0;
   const animatedMonthly = useAnimatedNumber(monthlyCredits);
   const limit = status ? (PLAN_LIMITS[status.plan] ?? monthlyCredits) : 0;
@@ -28,6 +29,9 @@ export function HeroCard({ onManagePlan, onTopUp, watching, onStopWatching }: Pr
   const usedCredits = Math.max(0, limit - monthlyCredits);
   const pct = limit > 0 ? Math.min(100, Math.max(0, (usedCredits / limit) * 100)) : 0;
   const isCancelling = !!status?.scheduledCancelAt;
+  const cancelDateText = status?.scheduledCancelAt
+    ? new Date(status.scheduledCancelAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    : null;
   const isDowngradeScheduled = status?.scheduledPlanChange === "starter";
   const daysLeft = status?.daysLeft ?? 0;
 
@@ -135,9 +139,19 @@ export function HeroCard({ onManagePlan, onTopUp, watching, onStopWatching }: Pr
       )}
 
       {/* State notices */}
-      {isCancelling && <div className="hero-notice hero-notice-cancel">⚠ Cancels at cycle end. Go to Account → Manage Billing → Reactivate.</div>}
+      {isCancelling && (
+        <div className="hero-notice hero-notice-cancel">
+          ⚠ {cancelDateText ? `Cancels on ${cancelDateText}.` : "Cancels at cycle end."} Your credits stay active until then.
+        </div>
+      )}
       {isDowngradeScheduled && !isCancelling && (
         <div className="hero-notice hero-notice-schedule">ℹ Switching to Starter next cycle. Pro access continues until then.</div>
+      )}
+      {frozenFreeTopup > 0 && (
+        <div className="hero-notice hero-notice-locked">
+          ❄ {frozenFreeTopup} top-up {frozenFreeTopup === 1 ? "credit" : "credits"} frozen
+          {status?.topupFrozenDaysLeft ? ` (${status.topupFrozenDaysLeft}d preserved)` : ""} — resubscribe to unlock.
+        </div>
       )}
       {lockedTopup > 0 && !isDowngradeScheduled && (
         <div className="hero-notice hero-notice-locked">ℹ {lockedTopup} {status.plan === "pro" ? "Starter" : "Pro"} credits locked — resubscribe to use them.</div>
