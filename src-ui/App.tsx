@@ -395,7 +395,13 @@ function AppReady() {
     bridge.openExternal(url);
 
     if (type === "topup") {
-      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: url, errorMessage: null }));
+      dispatch(setTopupCheckout({
+        stage: "waiting",
+        checkoutUrl: url,
+        errorMessage: null,
+        failureStatus: null,
+        failureCode: null,
+      }));
 
       if (sessionId) {
         const myGen = ++topupSessionGenRef.current;
@@ -411,7 +417,12 @@ function AppReady() {
 
               if (res.status === "succeeded" && res.creditsSynced) {
                 await dispatch(loadPlanStatus());
-                dispatch(setTopupCheckout({ stage: "success", errorMessage: null }));
+                dispatch(setTopupCheckout({
+                  stage: "success",
+                  errorMessage: null,
+                  failureStatus: null,
+                  failureCode: null,
+                }));
                 return;
               }
               if (res.status === "failed" || res.status === "cancelled" || res.status === "expired") {
@@ -419,6 +430,8 @@ function AppReady() {
                   setTopupCheckout({
                     stage: "failed",
                     errorMessage: res.failureReason || null,
+                    failureStatus: res.status,
+                    failureCode: res.failureCode || null,
                   })
                 );
                 return;
@@ -428,7 +441,12 @@ function AppReady() {
             }
           }
           if (topupSessionGenRef.current === myGen) {
-            dispatch(setTopupCheckout({ stage: "failed", errorMessage: null }));
+            dispatch(setTopupCheckout({
+              stage: "failed",
+              errorMessage: null,
+              failureStatus: "timeout",
+              failureCode: null,
+            }));
           }
         })();
         return;
@@ -448,9 +466,19 @@ function AppReady() {
         },
         onSettled: (outcome) => {
           if (outcome === "confirmed") {
-            dispatch(setTopupCheckout({ stage: "success", errorMessage: null }));
+            dispatch(setTopupCheckout({
+              stage: "success",
+              errorMessage: null,
+              failureStatus: null,
+              failureCode: null,
+            }));
           } else if (outcome === "timed_out") {
-            dispatch(setTopupCheckout({ stage: "failed", errorMessage: null }));
+            dispatch(setTopupCheckout({
+              stage: "failed",
+              errorMessage: null,
+              failureStatus: "timeout",
+              failureCode: null,
+            }));
           } else {
             dispatch(closeModal());
           }

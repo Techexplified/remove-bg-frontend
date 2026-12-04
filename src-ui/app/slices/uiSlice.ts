@@ -10,6 +10,7 @@ interface CheckoutOverlay {
 }
 
 export type TopUpStage = "pick" | "waiting" | "success" | "failed";
+export type TopUpFailureStatus = "failed" | "cancelled" | "expired" | "start_failed" | "timeout";
 
 interface TopUpCheckoutState {
   stage: TopUpStage;
@@ -17,6 +18,8 @@ interface TopUpCheckoutState {
   checkoutUrl: string | null;
   addedCredits: number;
   errorMessage?: string | null;
+  failureStatus: TopUpFailureStatus | null;
+  failureCode: string | null;
 }
 
 export type ModalContext = "out_of_credits" | "upgrade" | "apply_premium";
@@ -46,7 +49,15 @@ const initialState: UIState = {
   lastRunFeatureId: null,
   lastRunOptions: {},
   checkoutOverlay: { visible: false, type: "topup", stage: "verifying" },
-  topupCheckout: { stage: "pick", packId: "small", checkoutUrl: null, addedCredits: 55, errorMessage: null },
+  topupCheckout: {
+    stage: "pick",
+    packId: "small",
+    checkoutUrl: null,
+    addedCredits: 55,
+    errorMessage: null,
+    failureStatus: null,
+    failureCode: null,
+  },
   sessionUseCount: 0,
   showExitIntent: false,
   previewReturnSection: "features",
@@ -74,6 +85,8 @@ const uiSlice = createSlice({
           checkoutUrl: null,
           addedCredits: 55,
           errorMessage: null,
+          failureStatus: null,
+          failureCode: null,
         };
       }
     },

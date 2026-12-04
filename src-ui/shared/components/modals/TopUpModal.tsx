@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { X, Zap, ChevronDown, ChevronUp, Check, Sparkles } from "lucide-react";
+import { X, Zap, ChevronDown, ChevronUp, Check } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAppDispatch, useAppSelector } from "../../../app/hooks";
 import { closeModal, setTopupCheckout } from "../../../app/slices/uiSlice";
+import type { TopUpFailureStatus } from "../../../app/slices/uiSlice";
 import { initTopUp } from "../../../app/slices/statusSlice";
 import { TOPUP_PACKS } from "../../types/featureData";
 import type { PackId } from "../../types/api";
@@ -44,22 +45,52 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
   }));
 
   const selectedPack = packs.find((p) => p.id === topupCheckout.packId) || packs[0];
+  const failureStatus = topupCheckout.failureStatus;
+
+  const failureTitle: Record<TopUpFailureStatus, string> = {
+    failed: "Payment didn't go through",
+    cancelled: "Checkout canceled",
+    expired: "Checkout expired",
+    start_failed: "Couldn't start checkout",
+    timeout: "Payment status not confirmed",
+  };
+  const failureDescription: Record<TopUpFailureStatus, string> = {
+    failed: "The payment wasn't completed, so no credits were added. You can try again.",
+    cancelled: "The checkout was canceled. No credits were added.",
+    expired: "The checkout expired before payment was completed. No credits were added.",
+    start_failed: "We couldn't start checkout right now. Please try again.",
+    timeout: "We couldn't confirm your payment yet. Check your account before trying again.",
+  };
 
   async function handleBuy(packId: PackId) {
     const pack = packs.find((p) => p.id === packId) || packs[0];
     setIsLoading(true);
     setIsDropdownOpen(false);
-    dispatch(setTopupCheckout({ packId, addedCredits: pack.credits, errorMessage: null }));
+    dispatch(setTopupCheckout({
+      packId,
+      addedCredits: pack.credits,
+      errorMessage: null,
+      failureStatus: null,
+      failureCode: null,
+    }));
 
     try {
       const r = await dispatch(initTopUp(packId)).unwrap();
-      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: r.checkoutUrl, errorMessage: null }));
+      dispatch(setTopupCheckout({
+        stage: "waiting",
+        checkoutUrl: r.checkoutUrl,
+        errorMessage: null,
+        failureStatus: null,
+        failureCode: null,
+      }));
       onCheckoutOpen(r.checkoutUrl, "topup", r.sessionId);
     } catch (err) {
       dispatch(
         setTopupCheckout({
           stage: "failed",
           errorMessage: typeof err === "string" ? err : "Could not start top-up checkout.",
+          failureStatus: "start_failed",
+          failureCode: null,
         })
       );
     } finally {
@@ -257,8 +288,7 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
                 className="topup-v2-primary-btn"
                 onClick={() => dispatch(closeModal())}
               >
-                <Sparkles size={14} />
-                <span>Remove background</span>
+                <span>Close</span>
               </button>
             </>
           )}
@@ -280,11 +310,11 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
               </div>
 
               <h2 className="topup-v2-title">
-                {topupCheckout.errorMessage ? "Checkout unavailable" : "Payment didn't go through"}
+                {failureStatus ? failureTitle[failureStatus] : "Payment status not confirmed"}
               </h2>
               <p className="topup-v2-subtitle">
                 {topupCheckout.errorMessage ??
-                  "The checkout wasn't completed, so no credits were added. You can try again."}
+                  failureDescription[failureStatus ?? "timeout"]}
               </p>
 
               {renderPackSelector()}
