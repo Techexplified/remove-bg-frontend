@@ -48,7 +48,7 @@ export interface ProcessingState {
 
 export type SectionId = "features" | "edit_studio" | "toolbox" | "account" | "help" | "legal" | "settings" | "batch" | "batch_results" | "resize_export" | "background_studio" | "preview" | "history" | "playground";
 
-export type ModalKind = "none" | "topup" | "plan_picker" | "prompt" | "options" | "coming_soon" | "feature_preview" | "bg_studio_gateway";
+export type ModalKind = "none" | "topup" | "frozen_topup" | "plan_picker" | "prompt" | "options" | "coming_soon" | "feature_preview" | "bg_studio_gateway";
 
 export interface Toast {
   id: string;

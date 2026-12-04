@@ -1,4 +1,5 @@
 import React, { useEffect, useCallback, useRef } from "react";
+import { fetchCheckoutStatus } from "./shared/api/client";
 import { motion, AnimatePresence } from "framer-motion";
 import { Provider } from "react-redux";
 import { store } from "./app/store";
@@ -8,6 +9,7 @@ import { CheckoutOverlay } from "./shared/components/CheckoutOverlay";
 import { ProcessingOverlay } from "./shared/components/ProcessingOverlay";
 import { ToastStack } from "./shared/components/toasts/ToastStack";
 import { TopUpModal } from "./shared/components/modals/TopUpModal";
+import { FrozenTopUpModal } from "./shared/components/modals/FrozenTopUpModal";
 import { PlanPickerModal } from "./shared/components/modals/PlanPickerModal";
 import { PromptModal } from "./shared/components/modals/PromptModal";
 import { FeatureOptionsModal } from "./shared/components/modals/FeatureOptionsModal";
@@ -385,13 +387,53 @@ function AppReady() {
     if (f) void executeFeature(f, opts);
   }
 
-  function handleCheckoutOpen(url: string, type: "plan" | "topup") {
+  const topupSessionGenRef = useRef(0);
+
+  function handleCheckoutOpen(url: string, type: "plan" | "topup", sessionId?: string | null) {
     if (!status) return;
     const baseline = status;
     bridge.openExternal(url);
 
     if (type === "topup") {
-      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: url }));
+      dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: url, errorMessage: null }));
+
+      if (sessionId) {
+        const myGen = ++topupSessionGenRef.current;
+        void (async () => {
+          for (let i = 0; i < 30; i++) {
+            const delay = i === 0 ? 2000 : i < 6 ? 2500 : 4000;
+            await new Promise((r) => setTimeout(r, delay));
+            if (topupSessionGenRef.current !== myGen) return;
+
+            try {
+              const res = await fetchCheckoutStatus(sessionId);
+              if (topupSessionGenRef.current !== myGen) return;
+
+              if (res.status === "succeeded" && res.creditsSynced) {
+                await dispatch(loadPlanStatus());
+                dispatch(setTopupCheckout({ stage: "success", errorMessage: null }));
+                return;
+              }
+              if (res.status === "failed" || res.status === "cancelled" || res.status === "expired") {
+                dispatch(
+                  setTopupCheckout({
+                    stage: "failed",
+                    errorMessage: res.failureReason || null,
+                  })
+                );
+                return;
+              }
+            } catch {
+              // Ignore transient poll errors and keep polling
+            }
+          }
+          if (topupSessionGenRef.current === myGen) {
+            dispatch(setTopupCheckout({ stage: "failed", errorMessage: null }));
+          }
+        })();
+        return;
+      }
+
       checkoutWatcher.start(baseline, {
         // LEGACY CHECK PRESERVED FOR PRODUCTION REFERENCE:
         // isSatisfied: (_, after) => after.topupCreditsStarter > baseline.topupCreditsStarter,
@@ -528,11 +570,13 @@ function AppReady() {
       <ExitIntentQuestion />
       <ReviewPrompt openExternal={bridge.openExternal} />
 
+      {modal.kind === "frozen_topup" && <FrozenTopUpModal />}
       {modal.kind === "topup" && (
         <TopUpModal
           onCheckoutOpen={handleCheckoutOpen}
           onReopenCheckout={(url) => bridge.openExternal(url)}
           onCancelWatch={() => {
+            topupSessionGenRef.current++;
             checkoutWatcher.stop();
             dispatch(closeModal());
           }}

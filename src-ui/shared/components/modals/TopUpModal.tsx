@@ -8,7 +8,7 @@ import { TOPUP_PACKS } from "../../types/featureData";
 import type { PackId } from "../../types/api";
 
 interface Props {
-  onCheckoutOpen: (url: string, type: "topup") => void;
+  onCheckoutOpen: (url: string, type: "topup", sessionId?: string | null) => void;
   onReopenCheckout: (url: string) => void;
   onCancelWatch: () => void;
 }
@@ -54,7 +54,7 @@ export function TopUpModal({ onCheckoutOpen, onReopenCheckout, onCancelWatch }: 
     try {
       const r = await dispatch(initTopUp(packId)).unwrap();
       dispatch(setTopupCheckout({ stage: "waiting", checkoutUrl: r.checkoutUrl, errorMessage: null }));
-      onCheckoutOpen(r.checkoutUrl, "topup");
+      onCheckoutOpen(r.checkoutUrl, "topup", r.sessionId);
     } catch (err) {
       dispatch(
         setTopupCheckout({

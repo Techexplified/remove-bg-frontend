@@ -4,6 +4,35 @@
 
 export type Plan = "free" | "starter" | "pro";
 
+export interface TopUpPackItem {
+  id: string;
+  packId: PackId;
+  totalCredits: number;
+  remainingCredits: number;
+  purchasedAt: string;
+  expiresAt: string;
+  daysLeft: number | null;
+  daysKept: number | null;
+  frozen: boolean;
+}
+
+export type CheckoutSessionStatus =
+  | "pending"
+  | "processing"
+  | "succeeded"
+  | "failed"
+  | "cancelled"
+  | "expired";
+
+export interface CheckoutStatusResponse {
+  sessionId: string;
+  type: "plan" | "topup";
+  status: CheckoutSessionStatus;
+  creditsSynced?: boolean;
+  failureCode?: string | null;
+  failureReason?: string | null;
+}
+
 export interface PlanStatus {
   plan: Plan;
   isActive: boolean;
@@ -13,6 +42,8 @@ export interface PlanStatus {
   topupFrozen?: boolean;
   topupFrozenDaysLeft?: number | null;
   topupExpiresAt?: string | null;
+  topupPacks?: TopUpPackItem[];
+  starterEndedAt?: string | null;
   daysLeft: number;
   subscriptionEndsAt: string | null;
   canBuyTopup: boolean;

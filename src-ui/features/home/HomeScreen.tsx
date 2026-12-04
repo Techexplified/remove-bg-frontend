@@ -493,9 +493,12 @@ export function HomeScreen() {
       {/* Top Header */}
       <HomeHeader
         creditsRemaining={spendable}
+        status={status}
         onHistoryClick={handleHistoryClick}
         onProfileClick={handleProfileClick}
         onCreditsClick={handleCreditsClick}
+        onUpgradeClick={() => dispatch(openModal({ kind: "plan_picker", context: "upgrade" }))}
+        onFrozenClick={() => dispatch(openModal({ kind: "frozen_topup" }))}
         onPlaygroundClick={handlePlaygroundClick}
       />
 

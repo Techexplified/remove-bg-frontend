@@ -1,4 +1,4 @@
-import type { FeatureId, PlanStatus, ManagePlanUrls, CheckoutResponse, PackId, RunFeatureOptions, FeedbackPayload, PreferencesPayload } from "../types/api";
+import type { FeatureId, PlanStatus, ManagePlanUrls, CheckoutResponse, CheckoutStatusResponse, PackId, RunFeatureOptions, FeedbackPayload, PreferencesPayload } from "../types/api";
 
 // Confirmed against the handoff doc — the single source of truth for the base URL.
 // PRODUCTION WARNING: Restore this production URL (and remove the ngrok URL + ngrok header below) before publishing!
@@ -121,6 +121,8 @@ export async function fetchPlanStatus(): Promise<PlanStatus> {
     topupFrozen: d.topup_frozen === true,
     topupFrozenDaysLeft: d.topup_frozen_days_left ?? null,
     topupExpiresAt: d.topup_expires_at ?? null,
+    topupPacks: Array.isArray(d.topupPacks) ? d.topupPacks : [],
+    starterEndedAt: d.starterEndedAt ?? null,
     daysLeft: d.days_left ?? 0,
     subscriptionEndsAt: d.subscription_ends_at ?? null,
     canBuyTopup: d.can_buy_topup ?? false,
@@ -190,7 +192,7 @@ export async function initCheckout(planId: "starter" | "pro"): Promise<CheckoutR
   throw new ApiError("Unexpected checkout response.", 200);
 }
 
-export async function initTopUp(packId: PackId): Promise<{ checkoutUrl: string }> {
+export async function initTopUp(packId: PackId): Promise<{ checkoutUrl: string; sessionId: string | null }> {
   const response = await apiFetch("/api/checkout/topup", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -205,7 +207,16 @@ export async function initTopUp(packId: PackId): Promise<{ checkoutUrl: string }
   }
   const d = await response.json();
   if (!d.checkoutUrl) throw new ApiError("Unexpected top-up response.", 200);
-  return { checkoutUrl: d.checkoutUrl };
+  return { checkoutUrl: d.checkoutUrl, sessionId: d.sessionId ?? null };
+}
+
+export async function fetchCheckoutStatus(sessionId: string): Promise<CheckoutStatusResponse> {
+  const response = await apiFetch(`/api/checkout/status?sessionId=${encodeURIComponent(sessionId)}`);
+  if (!response.ok) {
+    const e = await parseError(response);
+    throw new ApiError(e.message, response.status, e.code);
+  }
+  return await response.json();
 }
 
 // ---- Features ----

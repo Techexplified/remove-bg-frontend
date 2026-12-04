@@ -1,4 +1,5 @@
-import { RefreshCw, Check, ChevronRight, ChevronLeft, HelpCircle, FileText } from "lucide-react";
+import { useState } from "react";
+import { RefreshCw, Check, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, HelpCircle, FileText, Snowflake, Lock } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { loadPlanStatus } from "../../app/slices/statusSlice";
 import { PLAN_LIMITS } from "../../shared/types/featureData";
@@ -43,6 +44,8 @@ export function AccountScreen({
   const refetch = () => dispatch(loadPlanStatus());
   const displayName = useAppSelector((s) => s.figma.displayName);
   const userId = useAppSelector((s) => s.figma.userId);
+  const [packsExpanded, setPacksExpanded] = useState(true);
+  const [frozenExpanded, setFrozenExpanded] = useState(true);
 
   function handleManageBilling() {
     onManagePlan();
@@ -59,6 +62,10 @@ export function AccountScreen({
 
   const isCancelling = !!status?.scheduledCancelAt;
   const isDowngradeScheduled = status?.scheduledPlanChange === "starter";
+  const allPacks = status?.topupPacks ?? [];
+  const activePacks = allPacks.filter((p) => !p.frozen);
+  const frozenPacks = allPacks.filter((p) => p.frozen);
+  const hasFrozen = isFree && (status?.topupFrozen || spendableTopup > 0);
   const cancelLabel = fmtDate(status?.scheduledCancelAt);
   const renewLabel = fmtDate(status?.subscriptionEndsAt);
   const initials = displayName
@@ -150,40 +157,101 @@ export function AccountScreen({
 
         {/* Card 2: Conditional by Plan */}
         {isFree ? (
-          /* Free Plan: Wireframe Starter Pitch Card */
-          <div className="v2-starter-pitch-card">
-            <div className="v2-starter-pitch-header">
-              <span className="v2-starter-pitch-name">Starter</span>
-              <div className="v2-starter-pitch-price">
-                $5 <span className="v2-starter-pitch-period">/ month</span>
+          <>
+            {hasFrozen && (
+              <div className="v2-frozen-card">
+                <button
+                  type="button"
+                  className="v2-frozen-header"
+                  onClick={() => setFrozenExpanded((v) => !v)}
+                >
+                  <div className="v2-frozen-header-left">
+                    <div className="v2-frozen-icon-box">
+                      <Snowflake size={16} />
+                    </div>
+                    <div className="v2-frozen-title-wrap">
+                      <span className="v2-frozen-title">{spendableTopup} top-up credits frozen</span>
+                      <span className="v2-frozen-sub">
+                        {frozenPacks.length > 0
+                          ? `${frozenPacks.length} ${frozenPacks.length === 1 ? "pack" : "packs"} · `
+                          : ""}
+                        paused until you subscribe
+                      </span>
+                    </div>
+                  </div>
+                  {frozenExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                </button>
+
+                {frozenExpanded && (
+                  <div className="v2-frozen-body">
+                    <p className="v2-frozen-desc">
+                      {status?.starterEndedAt
+                        ? `Your Starter plan ended on ${fmtDate(status.starterEndedAt)}. `
+                        : ""}
+                      Your top-up credits are kept safe and their days stop counting. Subscribe to
+                      Starter to unlock them.
+                    </p>
+                    {frozenPacks.length > 0 && (
+                      <div className="v2-frozen-pack-list">
+                        {frozenPacks.map((pack) => (
+                          <div className="v2-frozen-pack-row" key={pack.id}>
+                            <div className="v2-frozen-pack-left">
+                              <strong>
+                                {pack.packId === "medium" ? "Medium" : "Small"} pack ·{" "}
+                                {pack.totalCredits} credits
+                              </strong>
+                              <span>Purchased on {fmtDate(pack.purchasedAt)}</span>
+                            </div>
+                            <div className="v2-frozen-pack-right">
+                              <strong>
+                                <Lock size={11} /> {pack.remainingCredits} frozen
+                              </strong>
+                              <span>
+                                {pack.daysKept != null ? `${pack.daysKept} days kept` : "Paused"}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
-            </div>
-            <div className="v2-starter-pitch-features">
-              <div className="v2-starter-feature-item">
-                <Check size={14} strokeWidth={2.5} className="v2-starter-check-icon" />
-                <span>50 images every month</span>
-              </div>
-              <div className="v2-starter-feature-item">
-                <Check size={14} strokeWidth={2.5} className="v2-starter-check-icon" />
-                <span>Unlocks Background and Resize</span>
-              </div>
-              {((status?.topupCreditsStarter ?? 0) + (status?.topupCreditsPro ?? 0)) > 0 && (
-                <div className="v2-starter-feature-item" style={{ color: "#1d4ed8", fontWeight: 600 }}>
-                  <span>
-                    ❄ {(status?.topupCreditsStarter ?? 0) + (status?.topupCreditsPro ?? 0)} top-up credits frozen
-                    {status?.topupFrozenDaysLeft ? ` (${status.topupFrozenDaysLeft}d preserved)` : ""} — upgrade to unlock
-                  </span>
+            )}
+
+            {/* Free Plan: Wireframe Starter Pitch Card */}
+            <div className="v2-starter-pitch-card">
+              <div className="v2-starter-pitch-header">
+                <span className="v2-starter-pitch-name">Starter</span>
+                <div className="v2-starter-pitch-price">
+                  $5 <span className="v2-starter-pitch-period">/ month</span>
                 </div>
-              )}
+              </div>
+              <div className="v2-starter-pitch-features">
+                <div className="v2-starter-feature-item">
+                  <Check size={14} strokeWidth={2.5} className="v2-starter-check-icon" />
+                  <span>50 images every month</span>
+                </div>
+                <div className="v2-starter-feature-item">
+                  <Check size={14} strokeWidth={2.5} className="v2-starter-check-icon" />
+                  <span>Unlocks Background and Resize</span>
+                </div>
+                {hasFrozen && (
+                  <div className="v2-starter-feature-item" style={{ color: "#1d4ed8", fontWeight: 600 }}>
+                    <Lock size={13} strokeWidth={2.3} />
+                    <span>Also unlocks your {spendableTopup} frozen top-up credits</span>
+                  </div>
+                )}
+              </div>
+              <button
+                type="button"
+                className="v2-starter-upgrade-btn"
+                onClick={onManagePlan}
+              >
+                Upgrade to Starter
+              </button>
             </div>
-            <button
-              type="button"
-              className="v2-starter-upgrade-btn"
-              onClick={onManagePlan}
-            >
-              Upgrade to Starter
-            </button>
-          </div>
+          </>
         ) : (
           /* Starter Plan: Subscription Details Card (no pitch card to prevent scrolling) */
           <div className="v2-sub-details-card">
@@ -219,11 +287,85 @@ export function AccountScreen({
             <SubRow
               label="Top-Up Credits"
               value={
-                <span style={{ color: "#0f172a", fontWeight: 700 }}>
-                  {spendableTopup} {spendableTopup === 1 ? "credit" : "credits"}
-                </span>
+                <button
+                  type="button"
+                  className="v2-topup-expand-trigger"
+                  onClick={() => activePacks.length > 0 && setPacksExpanded((v) => !v)}
+                  style={{ cursor: activePacks.length > 0 ? "pointer" : "default" }}
+                >
+                  <span>
+                    {spendableTopup} {spendableTopup === 1 ? "credit" : "credits"}
+                  </span>
+                  {activePacks.length > 0 &&
+                    (packsExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />)}
+                </button>
               }
             />
+
+            {activePacks.length > 0 && packsExpanded && (
+              <div className="v2-packs-box">
+                <div className="v2-packs-box-head">
+                  <span>
+                    <strong>{activePacks.length}</strong>{" "}
+                    {activePacks.length === 1 ? "pack" : "packs"} ·{" "}
+                    <strong>{spendableTopup}</strong> credits left
+                  </span>
+                  <span className="v2-packs-sort-label">Soonest expiry first</span>
+                </div>
+
+                <div className="v2-packs-list">
+                  {activePacks.map((pack) => {
+                    const used = Math.max(0, pack.totalCredits - pack.remainingCredits);
+                    const pct =
+                      pack.totalCredits > 0
+                        ? Math.min(100, Math.round((pack.remainingCredits / pack.totalCredits) * 100))
+                        : 0;
+                    const isSoon = pack.daysLeft != null && pack.daysLeft <= 7;
+                    return (
+                      <div
+                        className={`v2-pack-card ${isSoon ? "expiring-soon" : ""}`}
+                        key={pack.id}
+                      >
+                        <div className="v2-pack-card-top">
+                          <span className="v2-pack-card-title">
+                            {pack.packId === "medium" ? "Medium" : "Small"} pack ·{" "}
+                            <span className="v2-pack-card-total">{pack.totalCredits} credits</span>
+                          </span>
+                          {pack.daysLeft != null && (
+                            <span className={`v2-pack-days-pill ${isSoon ? "soon" : ""}`}>
+                              {isSoon
+                                ? `Expires in ${pack.daysLeft} ${pack.daysLeft === 1 ? "day" : "days"}`
+                                : `${pack.daysLeft} days left`}
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="v2-pack-progress-track">
+                          <div className="v2-pack-progress-fill" style={{ width: `${pct}%` }} />
+                        </div>
+
+                        <div className="v2-pack-card-meta">
+                          <span>
+                            <strong>{pack.remainingCredits} left</strong> · {used} used
+                          </span>
+                          <span>
+                            Valid till <strong>{fmtDate(pack.expiresAt)}</strong>
+                          </span>
+                        </div>
+                        <div className="v2-pack-card-purchased">
+                          Purchased on {fmtDate(pack.purchasedAt)}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                <div className="v2-packs-footer-note">
+                  Top-up credits last 60 days from purchase and work only while your Starter plan is
+                  active.
+                </div>
+              </div>
+            )}
 
             <div className="v2-sub-actions-row">
               <button

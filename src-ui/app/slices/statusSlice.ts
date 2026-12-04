@@ -34,7 +34,7 @@ export const initCheckout = createAsyncThunk<CheckoutResponse, "starter" | "pro"
   }
 );
 
-export const initTopUp = createAsyncThunk<{ checkoutUrl: string }, PackId, { rejectValue: string }>(
+export const initTopUp = createAsyncThunk<{ checkoutUrl: string; sessionId: string | null }, PackId, { rejectValue: string }>(
   "status/initTopUp",
   async (packId, { rejectWithValue }) => {
     try {
