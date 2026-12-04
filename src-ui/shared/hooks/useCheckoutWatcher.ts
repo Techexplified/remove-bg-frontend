@@ -4,13 +4,13 @@ import { setPlanStatus } from "../../app/slices/statusSlice";
 import { fetchPlanStatus } from "../api/client";
 import type { PlanStatus } from "../types/api";
 
-const MAX_POLLS = 35; // ~2.3 minutes total with backoff
+const MAX_POLLS = 30; // ~2.5 minutes total with relaxed backoff
 
 function getPollDelay(index: number): number {
-  if (index === 0) return 1000;
-  if (index <= 5) return 1500;
-  if (index <= 15) return 3000;
-  return 5000;
+  if (index === 0) return 2000;
+  if (index <= 4) return 2500;
+  if (index <= 12) return 4000;
+  return 6000;
 }
 
 /**

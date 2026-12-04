@@ -106,7 +106,7 @@ async function parseError(response: Response): Promise<{ message: string; code?:
 // ---- Status ----
 
 export async function fetchPlanStatus(): Promise<PlanStatus> {
-  const response = await apiFetch(`/api/subscription/status?_t=${Date.now()}`);
+  const response = await apiFetch("/api/subscription/status");
   if (!response.ok) {
     const e = await parseError(response);
     throw new ApiError(e.message, response.status, e.code);
@@ -155,7 +155,7 @@ export async function fetchPlanStatus(): Promise<PlanStatus> {
 // ---- Manage Plan (Dodo Payments portal) ----
 
 export async function fetchManagePlanUrls(): Promise<ManagePlanUrls> {
-  const response = await apiFetch(`/api/subscription/manage-plan?_t=${Date.now()}`);
+  const response = await apiFetch("/api/subscription/manage-plan");
   if (!response.ok) {
     const e = await parseError(response);
     throw new ApiError(e.message, response.status, e.code);
