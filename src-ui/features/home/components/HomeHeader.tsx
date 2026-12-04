@@ -54,7 +54,17 @@ export function HomeHeader({
   const packs = status?.topupPacks ?? [];
   const soonestPack = packs[0];
 
+  const handleMonthlyClick = () => {
+    setHoveredSide(null);
+    if (isStarter) {
+      onCreditsClick?.();
+    } else {
+      onUpgradeClick?.();
+    }
+  };
+
   const handleRightClick = () => {
+    setHoveredSide(null);
     if (isStarter) {
       onCreditsClick?.();
     } else if (isFrozen) {
@@ -62,6 +72,16 @@ export function HomeHeader({
     } else {
       onUpgradeClick?.();
     }
+  };
+
+  const handleTopupClick = () => {
+    setHoveredSide(null);
+    onCreditsClick?.();
+  };
+
+  const handleUpgradeClick = () => {
+    setHoveredSide(null);
+    onUpgradeClick?.();
   };
 
   return (
@@ -85,7 +105,7 @@ export function HomeHeader({
               type="button"
               className={`home-v2-pill-seg home-v2-pill-left ${hoveredSide === "left" ? "active" : ""}`}
               onMouseEnter={() => setHoveredSide("left")}
-              onClick={() => (isStarter ? onCreditsClick?.() : onUpgradeClick?.())}
+              onClick={handleMonthlyClick}
             >
               <Zap size={12.5} className="home-v2-credits-icon" strokeWidth={2.4} fill="currentColor" />
               <span>{monthlyCredits}</span>
@@ -94,7 +114,7 @@ export function HomeHeader({
             {/* Right segment: Top-up / Frozen / Locked */}
             <button
               type="button"
-              className={`home-v2-pill-seg home-v2-pill-right ${isFrozen ? "frozen" : ""} ${hoveredSide === "right" ? "active" : ""}`}
+              className={`home-v2-pill-seg home-v2-pill-right ${isStarter ? (topupCredits > 0 ? "topup" : "no-topups") : isFrozen ? "frozen" : "no-topups"} ${hoveredSide === "right" ? "active" : ""}`}
               onMouseEnter={() => setHoveredSide("right")}
               onClick={handleRightClick}
             >
@@ -162,7 +182,7 @@ export function HomeHeader({
                     <button
                       type="button"
                       className="home-v2-pop-cta"
-                      onClick={onUpgradeClick}
+                      onClick={handleUpgradeClick}
                     >
                       Try Starter · $5/month
                     </button>
@@ -219,7 +239,7 @@ export function HomeHeader({
                   <button
                     type="button"
                     className="home-v2-pop-cta"
-                    onClick={onCreditsClick}
+                    onClick={handleTopupClick}
                   >
                     Get a top-up
                   </button>
@@ -269,7 +289,7 @@ export function HomeHeader({
                   <button
                     type="button"
                     className="home-v2-pop-cta"
-                    onClick={onUpgradeClick}
+                    onClick={handleUpgradeClick}
                   >
                     Get Starter · $5/month
                   </button>

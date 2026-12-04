@@ -44,7 +44,7 @@ export function AccountScreen({
   const refetch = () => dispatch(loadPlanStatus());
   const displayName = useAppSelector((s) => s.figma.displayName);
   const userId = useAppSelector((s) => s.figma.userId);
-  const [packsExpanded, setPacksExpanded] = useState(true);
+  const [packsExpanded, setPacksExpanded] = useState(false);
   const [frozenExpanded, setFrozenExpanded] = useState(true);
 
   function handleManageBilling() {
