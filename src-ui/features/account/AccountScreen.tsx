@@ -57,8 +57,7 @@ export function AccountScreen({
   const isFree = plan === "free";
   const monthlyCredits = status?.credits ?? 0;
   const limit = PLAN_LIMITS[plan] ?? 3;
-  const spendableTopup =
-    plan === "starter" ? status?.topupCreditsStarter ?? 0 : status?.topupCreditsPro ?? 0;
+  const spendableTopup = status?.topupCreditsStarter ?? 0;
   const remainingPct =
     limit > 0 ? Math.min(100, Math.max(0, Math.round((monthlyCredits / limit) * 100))) : 0;
 
@@ -66,7 +65,7 @@ export function AccountScreen({
   const isDowngradeScheduled = status?.scheduledPlanChange === "starter";
   const allPacks = status?.topupPacks ?? [];
   const activePacks = allPacks.filter((p) => !p.frozen);
-  const frozenPacks = allPacks.filter((p) => p.frozen);
+  const frozenPacks = allPacks.filter((p) => p.frozen || isFree);
   const hasFrozen = isFree && (status?.topupFrozen || spendableTopup > 0);
   const cancelLabel = fmtDate(status?.scheduledCancelAt);
   const renewLabel = fmtDate(status?.subscriptionEndsAt);
