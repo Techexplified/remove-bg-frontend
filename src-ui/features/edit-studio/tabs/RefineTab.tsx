@@ -67,7 +67,7 @@ export function RefineTab({ adjustments, onChange, onCommit }: Props) {
     localValues.opacity !== 100;
 
   return (
-    <div className="edit-studio-tab-panel edit-studio-tab-panel-refine">
+    <div className="edit-studio-tab-panel edit-studio-tab-panel-refine" data-tour="edit-refine">
       <div className="edit-studio-panel-header">
         <span className="edit-studio-panel-title">Adjust cutout tone</span>
         {isModified && (

@@ -206,6 +206,10 @@ export function ResizeTab({ resize, onChange, onCommit }: Props) {
     onCommit(updated);
   };
 
+  const aspectRatioTooltip = resize.lockAspect
+    ? "Aspect ratio is locked. Changing either dimension keeps the other proportional. Click to unlock."
+    : "Aspect ratio is unlocked. Width and height can change independently. Click to lock.";
+
   const handleFitModeChange = (fitMode: FitMode) => {
     const updated = { ...resize, fitMode };
     onChange(updated);
@@ -213,7 +217,7 @@ export function ResizeTab({ resize, onChange, onCommit }: Props) {
   };
 
   return (
-    <div className="edit-studio-tab-panel edit-studio-tab-panel-resize">
+    <div className="edit-studio-tab-panel edit-studio-tab-panel-resize" data-tour="edit-resize">
       {/* Top Segmented Mode Tabs: Ready-made | Custom */}
       <div className="edit-studio-segmented-tabs">
         <button
@@ -288,7 +292,8 @@ export function ResizeTab({ resize, onChange, onCommit }: Props) {
             type="button"
             className={`edit-studio-lock-btn ${resize.lockAspect ? "active" : ""}`}
             onClick={handleToggleLock}
-            title={resize.lockAspect ? "Unlock aspect ratio" : "Lock aspect ratio"}
+            title={aspectRatioTooltip}
+            aria-label={resize.lockAspect ? "Unlock aspect ratio" : "Lock aspect ratio"}
           >
             {resize.lockAspect ? <Link size={14} /> : <Unlink size={14} />}
           </button>

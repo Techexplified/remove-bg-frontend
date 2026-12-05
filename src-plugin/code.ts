@@ -5,6 +5,7 @@ let cachedDisplayName: string = "Figma User";
 let cachedPlanStatus: unknown = null;
 
 const HISTORY_STORAGE_KEY = "removebg_history_v2";
+const WALKTHROUGH_STORAGE_KEY = "removebg_walkthrough_v1";
 const MAX_HISTORY_ITEMS = 15;
 
 async function getStoredHistory(): Promise<any[]> {
@@ -162,6 +163,47 @@ async function pushPreview() {
 
 figma.ui.onmessage = async (msg: { type: string;[k: string]: unknown }) => {
   switch (msg.type) {
+    case "get-walkthrough-state": {
+      const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+      try {
+        const payload = await figma.clientStorage.getAsync(WALKTHROUGH_STORAGE_KEY);
+        figma.ui.postMessage({
+          type: "walkthrough-storage-result",
+          requestId,
+          operation: "load",
+          payload: payload ?? null,
+        });
+      } catch (error) {
+        figma.ui.postMessage({
+          type: "walkthrough-storage-result",
+          requestId,
+          operation: "load",
+          error: error instanceof Error ? error.message : "Could not load walkthrough preferences.",
+        });
+      }
+      break;
+    }
+
+    case "set-walkthrough-state": {
+      const requestId = typeof msg.requestId === "string" ? msg.requestId : "";
+      try {
+        await figma.clientStorage.setAsync(WALKTHROUGH_STORAGE_KEY, msg.payload);
+        figma.ui.postMessage({
+          type: "walkthrough-storage-result",
+          requestId,
+          operation: "save",
+        });
+      } catch (error) {
+        figma.ui.postMessage({
+          type: "walkthrough-storage-result",
+          requestId,
+          operation: "save",
+          error: error instanceof Error ? error.message : "Could not save walkthrough preferences.",
+        });
+      }
+      break;
+    }
+
     case "request-selection": broadcastSelection(); break;
     case "request-preview": void pushPreview(); break;
     case "request-user-id": void sendUserIdentity(); break;

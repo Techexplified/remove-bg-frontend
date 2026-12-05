@@ -95,6 +95,7 @@ export function HomeMultiPreviewGrid({
               <button
                 type="button"
                 className="home-v2-canvas-action-btn"
+                data-tour="home-insert"
                 onClick={onInsertFromCanvas}
                 title="Insert selected layers from Figma canvas"
               >
@@ -105,6 +106,7 @@ export function HomeMultiPreviewGrid({
               <button
                 type="button"
                 className="home-v2-add-more-btn"
+                data-tour="home-upload"
                 onClick={onUploadMore}
                 title="Upload more images from your system"
               >

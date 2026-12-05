@@ -262,7 +262,7 @@ export function BackgroundTab({ background, onChange, onCommit }: Props) {
   const currentGradientCss = `linear-gradient(${background.gradient.angle}deg, ${background.gradient.start}, ${background.gradient.end})`;
 
   return (
-    <div className="edit-studio-tab-panel edit-studio-tab-panel-background">
+    <div className="edit-studio-tab-panel edit-studio-tab-panel-background" data-tour="edit-background">
       {/* Segmented Top: Colour | Gradient | Image */}
       <div className="edit-studio-segmented-tabs">
         <button

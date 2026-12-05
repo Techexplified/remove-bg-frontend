@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { RefreshCw, Check, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, HelpCircle, FileText, Snowflake, Lock } from "lucide-react";
+import { RefreshCw, Check, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, HelpCircle, FileText, Snowflake, Lock, Compass } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { loadPlanStatus } from "../../app/slices/statusSlice";
 import { PLAN_LIMITS } from "../../shared/types/featureData";
@@ -12,6 +12,7 @@ interface Props {
   onStopWatching: () => void;
   onNavigateTab?: (tab: "help" | "legal" | "feedback") => void;
   onBackToHome?: () => void;
+  onReplayWalkthrough?: () => void;
 }
 
 function fmtDate(v: string | null | undefined) {
@@ -37,6 +38,7 @@ export function AccountScreen({
   openExternal: _openExternal,
   onNavigateTab,
   onBackToHome,
+  onReplayWalkthrough,
 }: Props) {
   const dispatch = useAppDispatch();
   const status = useAppSelector((s) => s.status.data);
@@ -390,6 +392,22 @@ export function AccountScreen({
 
         {/* Card 3: Grouped Menu Rows */}
         <div className="v2-menu-group-card">
+          {onReplayWalkthrough && (
+            <button
+              type="button"
+              className="v2-menu-row"
+              onClick={onReplayWalkthrough}
+            >
+              <div className="v2-menu-row-left">
+                <div className="v2-menu-row-icon">
+                  <Compass size={16} strokeWidth={2} />
+                </div>
+                <span className="v2-menu-row-label">Replay walkthrough</span>
+              </div>
+              <ChevronRight size={15} strokeWidth={2.2} className="v2-menu-row-chevron" />
+            </button>
+          )}
+
           <button
             type="button"
             className="v2-menu-row"

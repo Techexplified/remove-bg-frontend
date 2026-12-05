@@ -29,6 +29,7 @@ export function HomeActionBar({ count, isOutOfCredits = false, onRemoveBgClick, 
       <button
         type="button"
         className={`home-v2-primary-btn ${!isRemoveEnabled ? "disabled" : ""} ${isOutOfCredits ? "is-out-of-credits" : ""}`}
+        data-tour="home-remove"
         disabled={!isRemoveEnabled}
         onClick={onRemoveBgClick}
       >
@@ -40,6 +41,7 @@ export function HomeActionBar({ count, isOutOfCredits = false, onRemoveBgClick, 
       <button
         type="button"
         className={`home-v2-secondary-btn ${isEditDisabled ? "disabled" : ""}`}
+        data-tour="home-edit"
         disabled={isEditDisabled}
         onClick={onEditClick}
         title={isEditDisabled ? "Edit is available for 1 image at a time" : "Open Edit Studio"}

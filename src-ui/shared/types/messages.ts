@@ -15,6 +15,7 @@ export interface HistoryMetaItem {
 }
 
 export type PluginToUIMessage =
+  | { type: "walkthrough-storage-result"; requestId: string; operation: "load" | "save"; payload?: unknown; error?: string }
   | { type: "selection-changed"; payload: SelectionInfo }
   | { type: "export-success"; payload: Uint8Array }
   | { type: "export-error"; payload: string }
@@ -29,6 +30,8 @@ export type PluginToUIMessage =
   | { type: "history-image-bytes-result"; requestId: string; id: string; bytes: Uint8Array | null };
 
 export type UIToPluginMessage =
+  | { type: "get-walkthrough-state"; requestId: string }
+  | { type: "set-walkthrough-state"; requestId: string; payload: unknown }
   | { type: "request-selection" }
   | { type: "request-user-id" }
   | { type: "request-preview" }

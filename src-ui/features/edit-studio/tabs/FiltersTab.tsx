@@ -161,7 +161,7 @@ export function FiltersTab({ filter, previewUrl, onChange, onCommit }: Props) {
   };
 
   return (
-    <div className="edit-studio-tab-panel edit-studio-tab-panel-filters">
+    <div className="edit-studio-tab-panel edit-studio-tab-panel-filters" data-tour="edit-filters">
       {/* Horizontal Carousel of Filters with Scroll Pointers */}
       <div className="edit-studio-filters-carousel-wrapper">
         <div className={`filters-scroll-fade left ${canScrollLeft ? "visible" : ""}`} />

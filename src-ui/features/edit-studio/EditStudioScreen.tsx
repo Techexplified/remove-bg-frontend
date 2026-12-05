@@ -13,6 +13,8 @@ import { BackgroundTab } from "./tabs/BackgroundTab";
 import { FiltersTab, getFilterCss } from "./tabs/FiltersTab";
 import { ResizeTab } from "./tabs/ResizeTab";
 import { useUndoRedo } from "./hooks/useUndoRedo";
+import { SpotlightTour } from "../../shared/components/SpotlightTour";
+import type { ActiveWalkthrough } from "../../shared/types/walkthrough";
 import type {
   EditTab,
   RefineAdjustments,
@@ -43,7 +45,11 @@ const DEFAULT_FILTER: FilterConfig = {
   strength: 100,
 };
 
-export function EditStudioScreen() {
+export function EditStudioScreen({
+  walkthrough,
+}: {
+  walkthrough?: ActiveWalkthrough | null;
+}) {
   const dispatch = useAppDispatch();
   const bridge = usePluginBridgeContext();
 
@@ -56,6 +62,12 @@ export function EditStudioScreen() {
 
   // Active Bottom Tab
   const [activeTab, setActiveTab] = useState<EditTab>("refine");
+
+  useEffect(() => {
+    if (walkthrough?.step.section === "edit_studio" && walkthrough.step.editTab) {
+      setActiveTab(walkthrough.step.editTab);
+    }
+  }, [walkthrough?.step.id, walkthrough?.step.editTab]);
 
   // Remove Tab State (Brush selection & removal)
   const [removeState, setRemoveState] = useState<RemoveState>({
@@ -789,6 +801,19 @@ export function EditStudioScreen() {
           isFreePlan={isFreePlan}
         />
       </footer>
+
+      {walkthrough?.step.section === "edit_studio" && (
+        <SpotlightTour
+          step={walkthrough.step}
+          index={walkthrough.index}
+          total={walkthrough.total}
+          plan={status?.plan ?? null}
+          nextLabel={walkthrough.nextLabel}
+          onNext={walkthrough.onNext}
+          onPrevious={walkthrough.onPrevious}
+          onSkip={walkthrough.onSkip}
+        />
+      )}
     </div>
   );
 }

@@ -25,9 +25,13 @@ export type SettingsTab = "account" | "help" | "legal" | "feedback";
 
 interface SettingsScreenProps {
   initialTab?: SettingsTab;
+  onReplayWalkthrough?: () => void;
 }
 
-export function SettingsScreen({ initialTab = "account" }: SettingsScreenProps) {
+export function SettingsScreen({
+  initialTab = "account",
+  onReplayWalkthrough,
+}: SettingsScreenProps) {
   const dispatch = useAppDispatch();
   const status = useAppSelector((s) => s.status.data);
   const bridge = usePluginBridgeContext();
@@ -129,6 +133,7 @@ export function SettingsScreen({ initialTab = "account" }: SettingsScreenProps) 
         <AccountScreen
           onBackToHome={() => dispatch(setSection("features"))}
           onNavigateTab={setActiveTab}
+          onReplayWalkthrough={onReplayWalkthrough}
           onManagePlan={() => dispatch(openModal({ kind: "plan_picker", context: "upgrade" }))}
           onTopUp={() => dispatch(openModal({ kind: "topup" }))}
           openExternal={bridge.openExternal}

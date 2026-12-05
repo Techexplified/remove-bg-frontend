@@ -97,6 +97,7 @@ export function HomeHeader({
         {/* Dual Credits Pill */}
         <div
           className="home-v2-dual-pill-wrap"
+          data-tour="home-credits"
           onMouseLeave={() => setHoveredSide(null)}
         >
           <div className="home-v2-dual-pill">
@@ -303,6 +304,7 @@ export function HomeHeader({
         <button
           type="button"
           className="home-v2-icon-btn"
+          data-tour="home-history"
           title="History"
           onClick={onHistoryClick}
         >
@@ -313,6 +315,7 @@ export function HomeHeader({
         <button
           type="button"
           className="home-v2-icon-btn"
+          data-tour="home-account"
           title="Account & Settings"
           onClick={onProfileClick}
         >

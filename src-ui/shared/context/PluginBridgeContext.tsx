@@ -27,12 +27,22 @@ import { dataUrlToUint8Array, compressHighResCutout } from "../utils/thumbnailHe
 import { setPlanStatus } from "../../app/slices/statusSlice";
 import type { PluginToUIMessage, UIToPluginMessage, SelectionNodeRef, HistoryMetaItem } from "../types/messages";
 import type { PlanStatus } from "../types/api";
+import {
+  parseWalkthroughRecord,
+  type WalkthroughRecord,
+} from "../types/walkthrough";
 
 function send(msg: UIToPluginMessage) {
   parent.postMessage({ pluginMessage: msg }, "*");
 }
 
 let reqCounter = 0;
+const WALKTHROUGH_STORAGE_KEY = "removebg_walkthrough_v1";
+
+interface PendingWalkthroughRequest {
+  resolve: (payload: unknown) => void;
+  reject: (error: Error) => void;
+}
 
 export interface PluginBridge {
   exportSelectedImage: () => Promise<Uint8Array>;
@@ -62,6 +72,8 @@ export interface PluginBridge {
   clearAllHistory: () => void;
   getHistoryItemBytes: (id: string, fallbackThumbnailDataUrl?: string) => Promise<Uint8Array | null>;
   requestHistoryList: () => void;
+  loadWalkthroughState: () => Promise<WalkthroughRecord | null>;
+  saveWalkthroughState: (record: WalkthroughRecord) => Promise<void>;
 }
 
 const PluginBridgeContext = createContext<PluginBridge | null>(null);
@@ -75,6 +87,7 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
   const pendingBatchExport = useRef<{ resolve: (items: Array<{ id: string; name: string; bytes: Uint8Array; width: number; height: number }>) => void; reject: (e: Error) => void } | null>(null);
   const inMemoryCutoutCache = useRef<Map<string, Uint8Array>>(new Map());
   const pendingHistoryImageBytes = useRef<Map<string, { resolve: (b: Uint8Array | null) => void; reject: (e: Error) => void }>>(new Map());
+  const pendingWalkthroughRequests = useRef<Map<string, PendingWalkthroughRequest>>(new Map());
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
@@ -82,6 +95,18 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
       if (!msg) return;
 
       switch (msg.type) {
+        case "walkthrough-storage-result": {
+          const pending = pendingWalkthroughRequests.current.get(msg.requestId);
+          if (!pending) break;
+          pendingWalkthroughRequests.current.delete(msg.requestId);
+          if (msg.error) {
+            pending.reject(new Error(msg.error));
+          } else {
+            pending.resolve(msg.payload);
+          }
+          break;
+        }
+
         case "figma-user-id": {
           let uid = msg.payload;
           if (!uid) {
@@ -372,6 +397,67 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
     send({ type: "request-history-list" });
   }, []);
 
+  const requestWalkthroughStorage = useCallback(
+    (operation: "load" | "save", record?: WalkthroughRecord): Promise<unknown> => {
+      if (typeof window !== "undefined" && window.parent === window) {
+        try {
+          if (operation === "load") {
+            const raw = localStorage.getItem(WALKTHROUGH_STORAGE_KEY);
+            return Promise.resolve(raw ? parseWalkthroughRecord(JSON.parse(raw)) : null);
+          }
+          localStorage.setItem(WALKTHROUGH_STORAGE_KEY, JSON.stringify(record));
+          return Promise.resolve(undefined);
+        } catch (error) {
+          return Promise.reject(
+            error instanceof Error ? error : new Error("Could not access walkthrough preferences.")
+          );
+        }
+      }
+
+      const requestId = `walkthrough_${++reqCounter}_${Date.now()}`;
+      return new Promise((resolve, reject) => {
+        const timeoutId = setTimeout(() => {
+          pendingWalkthroughRequests.current.delete(requestId);
+          reject(new Error("Timed out while accessing walkthrough preferences."));
+        }, 8000);
+        pendingWalkthroughRequests.current.set(requestId, {
+          resolve: (payload) => {
+            clearTimeout(timeoutId);
+            resolve(payload);
+          },
+          reject: (error) => {
+            clearTimeout(timeoutId);
+            reject(error);
+          },
+        });
+        try {
+          send(
+            operation === "load"
+              ? { type: "get-walkthrough-state", requestId }
+              : { type: "set-walkthrough-state", requestId, payload: record }
+          );
+        } catch (error) {
+          clearTimeout(timeoutId);
+          pendingWalkthroughRequests.current.delete(requestId);
+          reject(error instanceof Error ? error : new Error("Could not access walkthrough preferences."));
+        }
+      });
+    },
+    []
+  );
+
+  const loadWalkthroughState = useCallback(async () => {
+    const stored = await requestWalkthroughStorage("load");
+    return parseWalkthroughRecord(stored);
+  }, [requestWalkthroughStorage]);
+
+  const saveWalkthroughState = useCallback(
+    async (record: WalkthroughRecord) => {
+      await requestWalkthroughStorage("save", record);
+    },
+    [requestWalkthroughStorage]
+  );
+
   const bridge: PluginBridge = {
     exportSelectedImage,
     insertResultImage,
@@ -392,6 +478,8 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
     clearAllHistory,
     getHistoryItemBytes,
     requestHistoryList,
+    loadWalkthroughState,
+    saveWalkthroughState,
   };
 
   return (

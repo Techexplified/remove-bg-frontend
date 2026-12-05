@@ -20,7 +20,7 @@ export function RemoveTab({
   };
 
   return (
-    <div className="edit-studio-tab-panel edit-studio-tab-panel-remove">
+    <div className="edit-studio-tab-panel edit-studio-tab-panel-remove" data-tour="edit-magic-brush">
       <div className="edit-studio-panel-header">
         <span className="edit-studio-panel-title">Brush over area to remove</span>
         {state.hasSelection && (

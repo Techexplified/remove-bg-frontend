@@ -21,11 +21,13 @@ import { HomeMultiPreviewGrid } from "./components/HomeMultiPreviewGrid";
 import { HomeActionBar } from "./components/HomeActionBar";
 import { ProcessingModal } from "../preview/components/ProcessingModal";
 import type { SelectedImageItem, HomeViewMode } from "./types";
+import { SpotlightTour } from "../../shared/components/SpotlightTour";
+import type { ActiveWalkthrough } from "../../shared/types/walkthrough";
 import "../../shared/styles/v2/home.css";
 
 const MAX_BATCH_ITEMS = 15;
 
-export function HomeScreen() {
+export function HomeScreen({ walkthrough }: { walkthrough?: ActiveWalkthrough | null }) {
   const dispatch = useAppDispatch();
   const bridge = usePluginBridgeContext();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -450,6 +452,13 @@ export function HomeScreen() {
     }
   };
 
+  const handleWalkthroughNext = () => {
+    if (walkthrough?.step.id === "home-edit") {
+      handleEditClick();
+    }
+    walkthrough?.onNext();
+  };
+
   const handleHistoryClick = () => {
     dispatch(setSection("history"));
   };
@@ -558,6 +567,19 @@ export function HomeScreen() {
         isOpen={isProcessing}
         previewThumbUrl={processingThumb}
       />
+
+      {walkthrough?.step.section === "features" && (
+        <SpotlightTour
+          step={walkthrough.step}
+          index={walkthrough.index}
+          total={walkthrough.total}
+          plan={status?.plan ?? null}
+          nextLabel={walkthrough.nextLabel}
+          onNext={handleWalkthroughNext}
+          onPrevious={walkthrough.onPrevious}
+          onSkip={walkthrough.onSkip}
+        />
+      )}
     </div>
   );
 }

@@ -98,6 +98,7 @@ export function HomeEmptyState({
         <button
           type="button"
           className="home-v2-canvas-insert-btn"
+          data-tour="home-insert"
           onClick={(e) => {
             e.stopPropagation();
             onInsertFromCanvas();
@@ -111,6 +112,7 @@ export function HomeEmptyState({
         <button
           type="button"
           className="home-v2-upload-btn"
+          data-tour="home-upload"
           onClick={(e) => {
             e.stopPropagation();
             onUploadClick();

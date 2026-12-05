@@ -35,6 +35,7 @@ export function EditBottomTabs({ activeTab, onTabChange, isFreePlan }: Props) {
             key={tab.id}
             type="button"
             className={`edit-studio-tab-item ${isActive ? "active" : ""}`}
+            data-tour={`edit-tab-${tab.id}`}
             onClick={() => onTabChange(tab.id)}
           >
             <div className="edit-studio-tab-icon-wrapper">

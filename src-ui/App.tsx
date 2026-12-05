@@ -16,6 +16,7 @@ import { FeatureOptionsModal } from "./shared/components/modals/FeatureOptionsMo
 import { ComingSoonModal } from "./shared/components/modals/ComingSoonModal";
 import { FeaturePreviewModal } from "./shared/components/modals/FeaturePreviewModal";
 import { BgStudioGatewayModal } from "./shared/components/modals/BgStudioGatewayModal";
+import { WalkthroughPrompt } from "./shared/components/WalkthroughPrompt";
 import { HomeScreen } from "./features/home/HomeScreen";
 // import { FeaturesScreen } from "./features/features-screen/FeaturesScreen";
 import { PreviewScreen } from "./features/preview/PreviewScreen";
@@ -39,6 +40,13 @@ import { removeBackgroundLocal } from "./shared/utils/fallbackRemoval";
 import { ALL_FEATURES, PRIMARY_FEATURE } from "./shared/types/featureData";
 import type { FeatureDef, SectionId } from "./shared/types/features";
 import type { FeatureId } from "./shared/types/api";
+import {
+  WALKTHROUGH_VERSION,
+  type ActiveWalkthrough,
+  type WalkthroughRecord,
+  type WalkthroughStatus,
+} from "./shared/types/walkthrough";
+import { WALKTHROUGH_STEPS } from "./shared/components/walkthroughSteps";
 
 // ── Loading screen shown while waiting for figma bridge to send user identity ──
 function LoadingScreen() {
@@ -80,6 +88,7 @@ function AppReady() {
   const dispatch = useAppDispatch();
   const activeSection = useAppSelector(s => s.ui.activeSection);
   const modal = useAppSelector(s => s.ui.modal);
+  const uiProcessing = useAppSelector(s => s.ui.processing);
   const lastRunOptions = useAppSelector(s => s.ui.lastRunOptions);
   const { selection, uploadedImage, activeImageSource } = useAppSelector(s => s.figma);
 
@@ -99,8 +108,140 @@ function AppReady() {
   }, [checkoutOverlay.visible, modal.kind, topupStage, checkoutWatcher]);
 
   const bridge = usePluginBridgeContext();
+  const [walkthroughRecord, setWalkthroughRecord] = React.useState<WalkthroughRecord | null>(null);
+  const [walkthroughLoaded, setWalkthroughLoaded] = React.useState(false);
+  const [welcomeOpen, setWelcomeOpen] = React.useState(false);
+  const [savingWalkthroughChoice, setSavingWalkthroughChoice] = React.useState(false);
+  const [walkthroughIndex, setWalkthroughIndex] = React.useState<number | null>(null);
   const lastFeatureRef = useRef<FeatureDef | null>(null);
   const lastInputBytesRef = useRef<Uint8Array | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    bridge.loadWalkthroughState()
+      .then((record) => {
+        if (!active) return;
+        setWalkthroughRecord(record);
+        setWalkthroughLoaded(true);
+        setWelcomeOpen(!record?.promptAnswered);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setWalkthroughLoaded(true);
+        dispatch(addToast({
+          id: `walkthrough_load_error_${Date.now()}`,
+          kind: "error",
+          title: "Couldn't load walkthrough preference",
+          message: error instanceof Error ? error.message : "The tour preference could not be loaded.",
+        }));
+      });
+    return () => {
+      active = false;
+    };
+  }, [bridge.loadWalkthroughState, dispatch]);
+
+  const persistWalkthroughRecord = useCallback(async (record: WalkthroughRecord) => {
+    setWalkthroughRecord(record);
+    try {
+      await bridge.saveWalkthroughState(record);
+    } catch (error) {
+      dispatch(addToast({
+        id: `walkthrough_save_error_${Date.now()}`,
+        kind: "error",
+        title: "Couldn't save walkthrough preference",
+        message: error instanceof Error ? error.message : "The tour preference could not be saved.",
+      }));
+    }
+  }, [bridge.saveWalkthroughState, dispatch]);
+
+  const makeWalkthroughRecord = useCallback((
+    choice: WalkthroughRecord["choice"],
+    tourStatus: WalkthroughStatus
+  ): WalkthroughRecord => ({
+    version: WALKTHROUGH_VERSION,
+    promptAnswered: true,
+    choice,
+    status: tourStatus,
+  }), []);
+
+  const handleStartWalkthrough = useCallback(async () => {
+    setSavingWalkthroughChoice(true);
+    await persistWalkthroughRecord(makeWalkthroughRecord("start", "in_progress"));
+    setWelcomeOpen(false);
+    setWalkthroughIndex(0);
+    dispatch(setSection("features"));
+    setSavingWalkthroughChoice(false);
+  }, [dispatch, makeWalkthroughRecord, persistWalkthroughRecord]);
+
+  const handleNotNowWalkthrough = useCallback(async () => {
+    setSavingWalkthroughChoice(true);
+    await persistWalkthroughRecord(makeWalkthroughRecord("not_now", "skipped"));
+    setWelcomeOpen(false);
+    setSavingWalkthroughChoice(false);
+  }, [makeWalkthroughRecord, persistWalkthroughRecord]);
+
+  const handleReplayWalkthrough = useCallback(() => {
+    void persistWalkthroughRecord(makeWalkthroughRecord("start", "in_progress"));
+    setWelcomeOpen(false);
+    setWalkthroughIndex(0);
+    dispatch(setSection("features"));
+  }, [dispatch, makeWalkthroughRecord, persistWalkthroughRecord]);
+
+  const handleWalkthroughSkip = useCallback(() => {
+    if (walkthroughIndex === null) return;
+    setWalkthroughIndex(null);
+    void persistWalkthroughRecord(
+      makeWalkthroughRecord(walkthroughRecord?.choice ?? "start", "skipped")
+    );
+  }, [makeWalkthroughRecord, persistWalkthroughRecord, walkthroughIndex, walkthroughRecord?.choice]);
+
+  const handleWalkthroughNext = useCallback(() => {
+    if (walkthroughIndex === null) return;
+    if (walkthroughIndex >= WALKTHROUGH_STEPS.length - 1) {
+      setWalkthroughIndex(null);
+      void persistWalkthroughRecord(
+        makeWalkthroughRecord(walkthroughRecord?.choice ?? "start", "completed")
+      );
+      return;
+    }
+    const currentStep = WALKTHROUGH_STEPS[walkthroughIndex];
+    const nextIndex = walkthroughIndex + 1;
+    const nextStep = WALKTHROUGH_STEPS[nextIndex];
+    if (currentStep.section !== nextStep.section) {
+      dispatch(setSection(nextStep.section));
+    }
+    setWalkthroughIndex(nextIndex);
+  }, [dispatch, makeWalkthroughRecord, persistWalkthroughRecord, walkthroughIndex, walkthroughRecord?.choice]);
+
+  const handleWalkthroughPrevious = useCallback(() => {
+    if (walkthroughIndex === null || walkthroughIndex === 0) return;
+    const previousStep = WALKTHROUGH_STEPS[walkthroughIndex - 1];
+    const currentStep = WALKTHROUGH_STEPS[walkthroughIndex];
+    if (currentStep.section !== previousStep.section) {
+      dispatch(setSection(previousStep.section));
+    }
+    setWalkthroughIndex(walkthroughIndex - 1);
+  }, [dispatch, walkthroughIndex]);
+
+  const currentWalkthroughStep =
+    walkthroughIndex === null ? null : WALKTHROUGH_STEPS[walkthroughIndex];
+  const activeWalkthrough: ActiveWalkthrough | null =
+    currentWalkthroughStep && walkthroughIndex !== null
+      ? {
+          step: currentWalkthroughStep,
+          index: walkthroughIndex,
+          total: WALKTHROUGH_STEPS.length,
+          nextLabel:
+            currentWalkthroughStep.id === "home-edit"
+              ? "Continue to Edit Studio"
+              : walkthroughIndex === WALKTHROUGH_STEPS.length - 1
+                ? "Finish"
+                : "Next",
+          onNext: handleWalkthroughNext,
+          onPrevious: handleWalkthroughPrevious,
+          onSkip: handleWalkthroughSkip,
+        }
+      : null;
 
   const spendable = !status ? 0
     : status.credits + (status.plan === "pro" ? status.topupCreditsPro : status.topupCreditsStarter);
@@ -554,13 +695,13 @@ function AppReady() {
           transition={{ duration: 0.14 }}
         >
           {activeSection === "features" && (
-            <HomeScreen />
+            <HomeScreen walkthrough={activeWalkthrough} />
           )}
           {activeSection === "preview" && (
             <PreviewScreen />
           )}
           {activeSection === "edit_studio" && (
-            <EditStudioScreen />
+            <EditStudioScreen walkthrough={activeWalkthrough} />
           )}
           {activeSection === "toolbox" && (
             <ToolboxScreen
@@ -574,7 +715,7 @@ function AppReady() {
             />
           )}
           {(activeSection === "settings" || activeSection === "account") && (
-            <SettingsScreen initialTab="account" />
+            <SettingsScreen initialTab="account" onReplayWalkthrough={handleReplayWalkthrough} />
           )}
           {activeSection === "help" && <SettingsScreen initialTab="help" />}
           {activeSection === "legal" && <SettingsScreen initialTab="legal" />}
@@ -624,6 +765,18 @@ function AppReady() {
       {modal.kind === "bg_studio_gateway" && (
         <BgStudioGatewayModal onConfirm={handleRemoveBgAndOpenStudio} />
       )}
+
+      {walkthroughLoaded &&
+        welcomeOpen &&
+        modal.kind === "none" &&
+        !checkoutOverlay.visible &&
+        uiProcessing.stage === "idle" && (
+          <WalkthroughPrompt
+            saving={savingWalkthroughChoice}
+            onStart={() => void handleStartWalkthrough()}
+            onNotNow={() => void handleNotNowWalkthrough()}
+          />
+        )}
     </>
   );
 }

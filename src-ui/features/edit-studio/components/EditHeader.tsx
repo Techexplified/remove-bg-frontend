@@ -35,7 +35,7 @@ export function EditHeader({
       </button>
 
       {/* Center: Dual Stack Undo / Redo */}
-      <div className="edit-studio-history-group">
+      <div className="edit-studio-history-group" data-tour="edit-undo-redo">
         <button
           type="button"
           className="edit-studio-icon-btn"
@@ -57,7 +57,7 @@ export function EditHeader({
       </div>
 
       {/* Right: Download + Add to Figma */}
-      <div className="edit-studio-actions-group">
+      <div className="edit-studio-actions-group" data-tour="edit-export-actions">
         <button
           type="button"
           className="edit-studio-icon-btn"
