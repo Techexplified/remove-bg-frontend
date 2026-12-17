@@ -37,6 +37,17 @@ export interface BatchResultItem {
   errorMessage?: string;
 }
 
+export interface QueuedHomeItem {
+  id: string;
+  nodeId: string;
+  name: string;
+  previewUrl: string;
+  source: "canvas";
+  width: number;
+  height: number;
+  bytes: Uint8Array;
+}
+
 interface FigmaState {
   userId: string | null;
   displayName: string | null;
@@ -50,6 +61,7 @@ interface FigmaState {
   editingImage: EditingImageInfo | null;
   batchResultItems: BatchResultItem[];
   historyItems: HistoryMetaItem[];
+  queuedHomeItems: QueuedHomeItem[];
 }
 
 const CACHED_USER_ID_KEY = "removebg_cached_user_id";
@@ -86,6 +98,7 @@ const initialState: FigmaState = {
   editingImage: null,
   batchResultItems: [],
   historyItems: [],
+  queuedHomeItems: [],
 };
 
 const figmaSlice = createSlice({
@@ -194,6 +207,12 @@ const figmaSlice = createSlice({
     clearHistoryItems: (s) => {
       s.historyItems = [];
     },
+    setQueuedHomeItems: (s, a: PayloadAction<QueuedHomeItem[]>) => {
+      s.queuedHomeItems = a.payload;
+    },
+    clearQueuedHomeItems: (s) => {
+      s.queuedHomeItems = [];
+    },
   },
 });
 
@@ -213,5 +232,7 @@ export const {
   addHistoryItem,
   removeHistoryItem,
   clearHistoryItems,
+  setQueuedHomeItems,
+  clearQueuedHomeItems,
 } = figmaSlice.actions;
 export default figmaSlice.reducer;

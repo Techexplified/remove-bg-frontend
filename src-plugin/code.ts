@@ -270,7 +270,7 @@ figma.ui.onmessage = async (msg: { type: string;[k: string]: unknown }) => {
             figma.currentPage.selection = [node];
             figma.viewport.scrollAndZoomIntoView([node]);
             figma.notify("Replaced layer with background-removed result.");
-            figma.ui.postMessage({ type: "insert-success" });
+            figma.ui.postMessage({ type: "insert-success", nodeId: node.id });
             void pushPreview();
             break;
           }
@@ -289,7 +289,7 @@ figma.ui.onmessage = async (msg: { type: string;[k: string]: unknown }) => {
         figma.currentPage.selection = [rect];
         figma.viewport.scrollAndZoomIntoView([rect]);
         figma.notify("Added to canvas as new layer.");
-        figma.ui.postMessage({ type: "insert-success" });
+        figma.ui.postMessage({ type: "insert-success", nodeId: rect.id });
         void pushPreview();
       } catch (e) { figma.notify(e instanceof Error ? e.message : "Couldn't place result."); }
       break;
@@ -697,6 +697,45 @@ figma.ui.onmessage = async (msg: { type: string;[k: string]: unknown }) => {
       const { width, height } = msg as unknown as { width: number; height: number };
       if (typeof width === "number" && typeof height === "number") {
         figma.ui.resize(width, height);
+      }
+      break;
+    }
+
+    case "count-other-page-images": {
+      const { requestId, excludeNodeId, excludeNodeIds } = msg as unknown as {
+        requestId: string;
+        excludeNodeId?: string;
+        excludeNodeIds?: string[];
+      };
+      try {
+        const excluded = new Set<string>(Array.isArray(excludeNodeIds) ? excludeNodeIds : []);
+        if (excludeNodeId) excluded.add(excludeNodeId);
+
+        const matches = figma.currentPage.findAll((n) => {
+          if (excluded.has(n.id)) return false;
+          if (!isExportable(n)) return false;
+          if ("visible" in n && !n.visible) return false;
+          if ("getPluginData" in n && n.getPluginData("removebg_fg_hash")) return false;
+          return "fills" in n && Array.isArray(n.fills) && n.fills.some((f) => f.type === "IMAGE");
+        });
+        figma.ui.postMessage({
+          type: "other-page-images-result",
+          requestId,
+          count: matches.length,
+          items: matches.slice(0, 15).map((n) => ({
+            id: n.id,
+            name: n.name,
+            width: Math.round((n as SceneNode & LayoutMixin).width),
+            height: Math.round((n as SceneNode & LayoutMixin).height),
+          })),
+        });
+      } catch {
+        figma.ui.postMessage({
+          type: "other-page-images-result",
+          requestId,
+          count: 0,
+          items: [],
+        });
       }
       break;
     }

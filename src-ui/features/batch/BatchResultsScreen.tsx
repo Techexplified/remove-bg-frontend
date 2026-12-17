@@ -7,9 +7,10 @@ import {
   Loader2,
   ChevronRight,
   Download,
+  X,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { setSection, setPreviewReturnSection, addToast } from "../../app/slices/uiSlice";
+import { setSection, setPreviewReturnSection, addToast, openExitFeedback } from "../../app/slices/uiSlice";
 import {
   setOriginalUrl,
   setPreviewUrl,
@@ -21,10 +22,13 @@ import { runFeature } from "../../shared/api/client";
 import { removeBackgroundLocal } from "../../shared/utils/fallbackRemoval";
 import { refundCredits, loadPlanStatus } from "../../app/slices/statusSlice";
 import { usePluginBridgeContext } from "../../shared/context/PluginBridgeContext";
+import { useWhatNextController, type WhatNextCutoutTarget } from "../../shared/hooks/useWhatNextController";
+import { WhatNextSheet } from "../preview/components/WhatNextSheet";
 import { exportBatchAsZip } from "./utils/zipExporter";
 import { generateThumbnailDataUrl } from "../../shared/utils/thumbnailHelper";
 import type { HistoryMetaItem } from "../../shared/types/messages";
 import "../../shared/styles/v2/batch_results.css";
+import "../../shared/styles/v2/exit-whatnext.css";
 
 export function BatchResultsScreen() {
   const dispatch = useAppDispatch();
@@ -35,6 +39,7 @@ export function BatchResultsScreen() {
 
   const [isApplyingAll, setIsApplyingAll] = useState(false);
   const [isDownloading, setIsDownloading] = useState(false);
+  const whatNext = useWhatNextController();
 
   // Spendable credits calculation
   const plan = status?.plan ?? "free";
@@ -266,18 +271,24 @@ export function BatchResultsScreen() {
     setIsApplyingAll(true);
 
     try {
-      const validItems = batchResultItems
-        .filter((item) => item.status === "done" && (item.resultBytes || item.bytes))
-        .map((item) => ({
-          name: item.name,
-          bytes: (item.resultBytes || item.bytes) as Uint8Array,
-        }));
+      const doneItems = batchResultItems.filter(
+        (item) => item.status === "done" && (item.resultBytes || item.bytes)
+      );
+      const validItems = doneItems.map((item) => ({
+        name: item.name,
+        bytes: (item.resultBytes || item.bytes) as Uint8Array,
+      }));
 
       if (validItems.length === 0) {
         throw new Error("No processed cutouts to place on canvas");
       }
 
       bridge.insertBatchResultImages(validItems);
+
+      const excludeNodeIds = doneItems
+        .map((item) => item.nodeId)
+        .filter((id): id is string => Boolean(id));
+      whatNext.openAfterApply(undefined, excludeNodeIds);
 
       dispatch(
         addToast({
@@ -318,9 +329,20 @@ export function BatchResultsScreen() {
           <h1 className="v2-batch-title">{totalCount} images</h1>
         </div>
 
-        <div className="v2-batch-credits-pill" title={`${spendable} credits available`}>
-          <Zap size={13} className="v2-batch-credits-icon" />
-          <span>{spendable}</span>
+        <div className="v2-header-actions-group">
+          <div className="v2-batch-credits-pill" title={`${spendable} credits available`}>
+            <Zap size={13} className="v2-batch-credits-icon" />
+            <span>{spendable}</span>
+          </div>
+          <button
+            type="button"
+            className="v2-header-close-btn"
+            title="Close plugin"
+            aria-label="Close plugin"
+            onClick={() => dispatch(openExitFeedback({ trigger: "close_button" }))}
+          >
+            <X size={16} strokeWidth={2.2} />
+          </button>
         </div>
       </header>
 
@@ -457,6 +479,34 @@ export function BatchResultsScreen() {
           <span>{isApplyingAll ? "Applying…" : "Apply all"}</span>
         </button>
       </footer>
+
+      {(() => {
+        const firstDone = batchResultItems.find((i) => i.status === "done");
+        const batchTarget: WhatNextCutoutTarget | null = firstDone
+          ? {
+              name: firstDone.name,
+              previewUrl: firstDone.resultUrl || firstDone.previewUrl,
+              bytes: firstDone.resultBytes || firstDone.bytes,
+              width: firstDone.width,
+              height: firstDone.height,
+            }
+          : null;
+
+        return batchTarget ? (
+          <WhatNextSheet
+            isOpen={whatNext.showWhatNext}
+            otherCount={whatNext.otherCount}
+            isCountingOther={whatNext.isCountingOther}
+            isFreePlan={whatNext.isFreePlan}
+            isExportingMore={whatNext.isExportingMore}
+            onRemoveMore={() => void whatNext.handleRemoveMore()}
+            onAddBackground={() => whatNext.handleAddBackground(batchTarget)}
+            onRefineEdges={() => void whatNext.openEditTab(batchTarget, "refine")}
+            onApplyFilter={() => void whatNext.openEditTab(batchTarget, "filters")}
+            onDone={whatNext.closeWhatNext}
+          />
+        ) : null;
+      })()}
     </div>
   );
 }

@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Zap, Clock, User, Lock, Snowflake } from "lucide-react";
+import { Zap, Clock, User, Lock, Snowflake, X } from "lucide-react";
 import logoIcon from "../../../assets/icon-small-transparent.png";
 import type { PlanStatus, TopUpPackItem } from "../../../shared/types/api";
 import { TOPUP_PACKS } from "../../../shared/types/featureData";
+import "../../../shared/styles/v2/exit-whatnext.css";
 
 interface Props {
   creditsRemaining: number;
@@ -13,6 +14,7 @@ interface Props {
   onUpgradeClick?: () => void;
   onFrozenClick?: () => void;
   onPlaygroundClick?: () => void;
+  onCloseClick?: () => void;
 }
 
 function fmtShortDate(iso?: string | null): string {
@@ -43,6 +45,7 @@ export function HomeHeader({
   onCreditsClick,
   onUpgradeClick,
   onFrozenClick,
+  onCloseClick,
 }: Props) {
   const [hoveredSide, setHoveredSide] = useState<"left" | "right" | null>(null);
 
@@ -321,6 +324,19 @@ export function HomeHeader({
         >
           <User size={16} />
         </button>
+
+        {/* Close Plugin Button */}
+        {onCloseClick && (
+          <button
+            type="button"
+            className="v2-header-close-btn"
+            title="Close plugin"
+            aria-label="Close plugin"
+            onClick={onCloseClick}
+          >
+            <X size={16} strokeWidth={2.2} />
+          </button>
+        )}
       </div>
     </header>
   );

@@ -83,6 +83,7 @@
 
 /* ── 2. Preview Screen Layout (RemoveBG-04) ── */
 .v2-preview-screen {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;

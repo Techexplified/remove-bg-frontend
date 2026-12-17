@@ -60,6 +60,9 @@ export interface PlanStatus {
   featureInterests: string[];
   feedbackPromptsEnabled: boolean;
   reviewPromptShown: boolean;
+  creditsUsedTotal?: number;
+  exitFeedbackEligible?: boolean;
+  exitFeedbackShown?: boolean;
 }
 
 export interface ManagePlanUrls {
@@ -98,12 +101,27 @@ export interface RunFeatureOptions {
 export type FeedbackRating = "thumbs_up" | "thumbs_down" | "retry";
 export type FeedbackIssue = "background_not_clean" | "wrong_colours" | "lost_detail" | "other";
 export type ReviewPromptResponse = "agreed" | "dismissed" | "already_done";
+export type ExitFeedbackTrigger = "close_button" | "leave_preview";
+export type ExitFeedbackAction = "answered" | "skipped";
+export type ExitFeedbackReason =
+  | "got_what_i_needed"
+  | "result_not_quite_right"
+  | "unsure_about_price"
+  | "trying_other_tools"
+  | "something_else";
 
 export type FeedbackPayload =
   | { type: "rating"; feature: FeatureId; rating: FeedbackRating; issue?: FeedbackIssue; issue_text?: string }
   | { type: "paywall_exit_interest"; feature: FeatureId | "other"; other_text?: string }
   | { type: "review_prompt"; response: ReviewPromptResponse }
-  | { type: "open"; message?: string; star_rating?: number };
+  | { type: "open"; message?: string; star_rating?: number }
+  | {
+      type: "exit_feedback";
+      trigger: ExitFeedbackTrigger;
+      action: ExitFeedbackAction;
+      reason?: ExitFeedbackReason;
+      comment?: string;
+    };
 
 export interface PreferencesPayload {
   feature_interests?: string[];

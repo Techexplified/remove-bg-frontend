@@ -133,6 +133,9 @@ export async function fetchPlanStatus(): Promise<PlanStatus> {
     featureInterests: Array.isArray(d.feature_interests) ? d.feature_interests : [],
     feedbackPromptsEnabled: d.feedback_prompts_enabled ?? true,
     reviewPromptShown: d.review_prompt_shown ?? false,
+    creditsUsedTotal: typeof d.credits_used_total === "number" ? d.credits_used_total : 0,
+    exitFeedbackEligible: d.exit_feedback_eligible === true,
+    exitFeedbackShown: d.exit_feedback_shown === true,
   };
 
   // --- DEV OVERRIDE (Set to true to simulate Starter plan; false for real backend) ---
@@ -345,6 +348,7 @@ export async function submitFeedback(body: FeedbackPayload): Promise<void> {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    keepalive: true,
   });
   if (!response.ok) {
     const e = await parseError(response);

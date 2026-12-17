@@ -1,6 +1,6 @@
-import { useRef, useState, useCallback } from "react";
+import { useRef, useState, useCallback, useEffect } from "react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { addToast, setSection, setPreviewReturnSection, openModal } from "../../app/slices/uiSlice";
+import { addToast, setSection, setPreviewReturnSection, openModal, openExitFeedback } from "../../app/slices/uiSlice";
 import { deductCredits, refundCredits } from "../../app/slices/statusSlice";
 import { runFeature, ApiError } from "../../shared/api/client";
 import { removeBackgroundLocal } from "../../shared/utils/fallbackRemoval";
@@ -12,6 +12,7 @@ import {
   setPreviewUrl,
   setUploadedImage,
   setBatchResultItems,
+  clearQueuedHomeItems,
 } from "../../app/slices/figmaSlice";
 import { usePluginBridgeContext } from "../../shared/context/PluginBridgeContext";
 import { HomeHeader } from "./components/HomeHeader";
@@ -33,8 +34,30 @@ export function HomeScreen({ walkthrough }: { walkthrough?: ActiveWalkthrough | 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Redux state
-  const { selection } = useAppSelector((s) => s.figma);
+  const { selection, queuedHomeItems } = useAppSelector((s) => s.figma);
   const status = useAppSelector((s) => s.status.data);
+
+  // Hydrate staged items queued from "What next?" ("Remove N more backgrounds")
+  useEffect(() => {
+    if (queuedHomeItems.length === 0) return;
+    setStagedItems((prev) => {
+      const existingNodeIds = new Set(prev.map((p) => p.nodeId).filter(Boolean));
+      const additions: SelectedImageItem[] = queuedHomeItems
+        .filter((q) => !existingNodeIds.has(q.nodeId))
+        .map((q) => ({
+          id: q.id,
+          nodeId: q.nodeId,
+          name: q.name,
+          previewUrl: q.previewUrl,
+          source: "canvas",
+          width: q.width,
+          height: q.height,
+          bytes: q.bytes,
+        }));
+      return [...prev, ...additions].slice(0, MAX_BATCH_ITEMS);
+    });
+    dispatch(clearQueuedHomeItems());
+  }, [queuedHomeItems, dispatch]);
 
   // Spendable credits calculation
   const plan = status?.plan ?? "free";
@@ -479,6 +502,10 @@ export function HomeScreen({ walkthrough }: { walkthrough?: ActiveWalkthrough | 
     dispatch(setSection("playground"));
   };
 
+  const handleCloseClick = () => {
+    dispatch(openExitFeedback({ trigger: "close_button" }));
+  };
+
   const totalCount = stagedItems.length;
   const viewMode: HomeViewMode = totalCount === 0 ? "empty" : totalCount === 1 ? "single" : "multi";
 
@@ -509,6 +536,7 @@ export function HomeScreen({ walkthrough }: { walkthrough?: ActiveWalkthrough | 
         onUpgradeClick={() => dispatch(openModal({ kind: "plan_picker", context: "upgrade" }))}
         onFrozenClick={() => dispatch(openModal({ kind: "frozen_topup" }))}
         onPlaygroundClick={handlePlaygroundClick}
+        onCloseClick={handleCloseClick}
       />
 
       {/* Title & Subtitle */}

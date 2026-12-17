@@ -6,13 +6,21 @@ import {
   ThumbsDown,
   SlidersHorizontal,
   Check,
+  X,
 } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { setSection, addToast } from "../../app/slices/uiSlice";
-import { setEditingImage } from "../../app/slices/figmaSlice";
+import {
+  setSection,
+  addToast,
+  openExitFeedback,
+} from "../../app/slices/uiSlice";
 import { usePluginBridgeContext } from "../../shared/context/PluginBridgeContext";
+import { useWhatNextController, type WhatNextCutoutTarget } from "../../shared/hooks/useWhatNextController";
+import { isExitFeedbackEligible } from "../../shared/utils/exitFeedbackHelper";
 import { CommunityReviewModal } from "./components/CommunityReviewModal";
+import { WhatNextSheet } from "./components/WhatNextSheet";
 import "../../shared/styles/v2/preview.css";
+import "../../shared/styles/v2/exit-whatnext.css";
 
 const FIGMA_COMMUNITY_REVIEW_URL =
   "https://www.figma.com/community/plugin/1643987146382893434/removebg-background-remover-and-ai-image-editor";
@@ -37,6 +45,8 @@ export function PreviewScreen() {
   const [showCommunityModal, setShowCommunityModal] = useState(false);
   const [isInserting, setIsInserting] = useState(false);
   const [feedback, setFeedback] = useState<"like" | "dislike" | null>(null);
+  const [hasAppliedInPreview, setHasAppliedInPreview] = useState(false);
+  const whatNext = useWhatNextController();
 
   const handleToggleLike = () => {
     if (feedback === "like") {
@@ -98,29 +108,31 @@ export function PreviewScreen() {
 
   const previewReturnSection = useAppSelector((s) => s.ui.previewReturnSection);
 
+  const cutoutTarget: WhatNextCutoutTarget = {
+    name: lockedItem.name || "cutout",
+    previewUrl: cutoutUrl,
+    bytes: lockedItem.bytes,
+    width: lockedItem.width || 800,
+    height: lockedItem.height || 800,
+  };
+
   // ── Back to Home or Batch Results ──
   const handleBackToHome = () => {
-    dispatch(setSection(previewReturnSection || "features"));
+    const target = previewReturnSection || "features";
+    if (!hasAppliedInPreview && isExitFeedbackEligible(status)) {
+      dispatch(openExitFeedback({ trigger: "leave_preview", returnToSection: target }));
+      return;
+    }
+    dispatch(setSection(target));
+  };
+
+  const handleCloseClick = () => {
+    dispatch(openExitFeedback({ trigger: "close_button" }));
   };
 
   // ── Open in Edit Studio ──
   const handleOpenEdit = () => {
-    const name = lockedItem.name || "cutout";
-    const width = lockedItem.width || 800;
-    const height = lockedItem.height || 800;
-    const bytes = lockedItem.bytes;
-
-    dispatch(
-      setEditingImage({
-        id: `edit_${Date.now()}`,
-        name,
-        previewUrl: cutoutUrl,
-        bytes,
-        width,
-        height,
-      })
-    );
-    dispatch(setSection("edit_studio"));
+    void whatNext.openEditTab(cutoutTarget, "refine");
   };
 
   // ── Add to Figma Canvas ──
@@ -129,23 +141,21 @@ export function PreviewScreen() {
     setIsInserting(true);
 
     try {
-      let bytesToInsert: Uint8Array | null = null;
-
-      if (lockedItem.bytes && lockedItem.bytes.length > 0) {
-        bytesToInsert = lockedItem.bytes;
-      } else if (cutoutUrl) {
-        // Fetch blob from object URL or data URL
+      let bytesToInsert = lockedItem.bytes;
+      if ((!bytesToInsert || bytesToInsert.length === 0) && cutoutUrl) {
         const resp = await fetch(cutoutUrl);
-        const arrayBuf = await resp.arrayBuffer();
-        bytesToInsert = new Uint8Array(arrayBuf);
+        bytesToInsert = new Uint8Array(await resp.arrayBuffer());
       }
 
       if (bytesToInsert && bytesToInsert.length > 0) {
-        bridge.insertResultImage({
+        const placedNodeId = await bridge.insertResultImage({
           bytes: bytesToInsert,
           mode: applyMode,
           nodeId: targetNodeId,
         });
+
+        setHasAppliedInPreview(true);
+        whatNext.openAfterApply(placedNodeId || targetNodeId);
 
         dispatch(
           addToast({
@@ -192,9 +202,20 @@ export function PreviewScreen() {
           <h1 className="v2-preview-title">Preview</h1>
         </div>
 
-        <div className="v2-preview-credits-pill" title={`${spendable} credits available`}>
-          <Zap size={13} className="v2-preview-credits-icon" />
-          <span>{spendable}</span>
+        <div className="v2-preview-header-right">
+          <div className="v2-preview-credits-pill" title={`${spendable} credits available`}>
+            <Zap size={13} className="v2-preview-credits-icon" />
+            <span>{spendable}</span>
+          </div>
+          <button
+            type="button"
+            className="v2-header-close-btn"
+            title="Close plugin"
+            aria-label="Close plugin"
+            onClick={handleCloseClick}
+          >
+            <X size={16} strokeWidth={2.2} />
+          </button>
         </div>
       </header>
 
@@ -310,6 +331,20 @@ export function PreviewScreen() {
           </button>
         </div>
       </footer>
+
+      {/* ── "What next?" Post-Apply Bottom Sheet (Option 4) ── */}
+      <WhatNextSheet
+        isOpen={whatNext.showWhatNext}
+        otherCount={whatNext.otherCount}
+        isCountingOther={whatNext.isCountingOther}
+        isFreePlan={whatNext.isFreePlan}
+        isExportingMore={whatNext.isExportingMore}
+        onRemoveMore={() => void whatNext.handleRemoveMore()}
+        onAddBackground={() => whatNext.handleAddBackground(cutoutTarget)}
+        onRefineEdges={() => void whatNext.openEditTab(cutoutTarget, "refine")}
+        onApplyFilter={() => void whatNext.openEditTab(cutoutTarget, "filters")}
+        onDone={whatNext.closeWhatNext}
+      />
 
       {/* ── Community Review Bottom Sheet Modal (RemoveBG-15b) ── */}
       <CommunityReviewModal

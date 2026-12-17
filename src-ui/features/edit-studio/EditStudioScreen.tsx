@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect, type ChangeEvent } from "react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
-import { setSection, addToast, openModal } from "../../app/slices/uiSlice";
+import { setSection, addToast, openModal, setInitialEditTab } from "../../app/slices/uiSlice";
 import { setEditingImage } from "../../app/slices/figmaSlice";
 import { usePluginBridgeContext } from "../../shared/context/PluginBridgeContext";
 import { EditHeader } from "./components/EditHeader";
@@ -57,11 +57,19 @@ export function EditStudioScreen({
   const editingImage = useAppSelector((s) => s.figma.editingImage);
   const selection = useAppSelector((s) => s.figma.selection);
   const editReturnSection = useAppSelector((s) => s.ui.editReturnSection);
+  const initialEditTab = useAppSelector((s) => s.ui.initialEditTab);
 
   const isFreePlan = status?.plan === "free";
 
   // Active Bottom Tab
-  const [activeTab, setActiveTab] = useState<EditTab>("refine");
+  const [activeTab, setActiveTab] = useState<EditTab>(() => initialEditTab || "refine");
+
+  useEffect(() => {
+    if (initialEditTab) {
+      setActiveTab(initialEditTab);
+      dispatch(setInitialEditTab(null));
+    }
+  }, [initialEditTab, dispatch]);
 
   useEffect(() => {
     if (walkthrough?.step.section === "edit_studio" && walkthrough.step.editTab) {

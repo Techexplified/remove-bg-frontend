@@ -1,8 +1,10 @@
 import { useState } from "react";
-import { RefreshCw, Check, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, HelpCircle, FileText, Snowflake, Lock, Compass } from "lucide-react";
+import { RefreshCw, Check, ChevronRight, ChevronLeft, ChevronDown, ChevronUp, HelpCircle, FileText, Snowflake, Lock, Compass, X } from "lucide-react";
 import { useAppDispatch, useAppSelector } from "../../app/hooks";
 import { loadPlanStatus } from "../../app/slices/statusSlice";
+import { openExitFeedback } from "../../app/slices/uiSlice";
 import { PLAN_LIMITS } from "../../shared/types/featureData";
+import "../../shared/styles/v2/exit-whatnext.css";
 
 interface Props {
   onManagePlan: () => void;
@@ -102,14 +104,25 @@ export function AccountScreen({
           )}
           <h1 className="v2-settings-title">Account</h1>
         </div>
-        <button
-          type="button"
-          className="v2-header-action-btn"
-          onClick={() => refetch()}
-          title="Refresh account status"
-        >
-          <RefreshCw size={14} strokeWidth={2} className={statusLoading ? "spin" : ""} />
-        </button>
+        <div className="v2-header-actions-group">
+          <button
+            type="button"
+            className="v2-header-action-btn"
+            onClick={() => refetch()}
+            title="Refresh account status"
+          >
+            <RefreshCw size={14} strokeWidth={2} className={statusLoading ? "spin" : ""} />
+          </button>
+          <button
+            type="button"
+            className="v2-header-close-btn"
+            title="Close plugin"
+            aria-label="Close plugin"
+            onClick={() => dispatch(openExitFeedback({ trigger: "close_button" }))}
+          >
+            <X size={16} strokeWidth={2.2} />
+          </button>
+        </div>
       </header>
 
       {/* Main Body */}

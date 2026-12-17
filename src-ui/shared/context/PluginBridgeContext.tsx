@@ -44,9 +44,18 @@ interface PendingWalkthroughRequest {
   reject: (error: Error) => void;
 }
 
+export interface PageImageCandidate {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+}
+
 export interface PluginBridge {
   exportSelectedImage: () => Promise<Uint8Array>;
-  insertResultImage: (payload: Uint8Array | { bytes: Uint8Array; mode?: "new" | "replace"; nodeId?: string }) => void;
+  insertResultImage: (payload: Uint8Array | { bytes: Uint8Array; mode?: "new" | "replace"; nodeId?: string }) => Promise<string | undefined>;
+  countOtherPageImages: (excludeNodeId?: string, excludeNodeIds?: string[]) => Promise<{ count: number; items: PageImageCandidate[] }>;
+  closePlugin: () => void;
   requestPreview: () => void;
   requestUserIdRetry: () => void;
   openExternal: (url: string) => void;
@@ -88,6 +97,8 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
   const inMemoryCutoutCache = useRef<Map<string, Uint8Array>>(new Map());
   const pendingHistoryImageBytes = useRef<Map<string, { resolve: (b: Uint8Array | null) => void; reject: (e: Error) => void }>>(new Map());
   const pendingWalkthroughRequests = useRef<Map<string, PendingWalkthroughRequest>>(new Map());
+  const pendingInsertResolvers = useRef<Array<(nodeId?: string) => void>>([]);
+  const pendingPageImageCounts = useRef<Map<string, (res: { count: number; items: PageImageCandidate[] }) => void>>(new Map());
 
   useEffect(() => {
     const handler = (event: MessageEvent) => {
@@ -177,9 +188,20 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
           pendingExport.current = null;
           break;
 
-        case "insert-success":
-          // Image insertion completed. No generic modal needed (App.tsx manages its own flow).
+        case "insert-success": {
+          const resolveInsert = pendingInsertResolvers.current.shift();
+          if (resolveInsert) resolveInsert(msg.nodeId);
           break;
+        }
+
+        case "other-page-images-result": {
+          const resolveCount = pendingPageImageCounts.current.get(msg.requestId);
+          if (resolveCount) {
+            pendingPageImageCounts.current.delete(msg.requestId);
+            resolveCount({ count: msg.count, items: msg.items || [] });
+          }
+          break;
+        }
 
         case "list-selection-result":
           pendingList.current?.resolve(msg.payload);
@@ -239,8 +261,51 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
       send({ type: "export-selected-image" });
     }), []);
 
-  const insertResultImage = useCallback((payload: Uint8Array | { bytes: Uint8Array; mode?: "new" | "replace"; nodeId?: string }) =>
-    send({ type: "insert-result-image", payload }), []);
+  const insertResultImage = useCallback(
+    (payload: Uint8Array | { bytes: Uint8Array; mode?: "new" | "replace"; nodeId?: string }): Promise<string | undefined> =>
+      new Promise((resolve) => {
+        let settled = false;
+        const resolver = (nodeId?: string) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          resolve(nodeId);
+        };
+        const timer = setTimeout(() => {
+          const idx = pendingInsertResolvers.current.indexOf(resolver);
+          if (idx !== -1) pendingInsertResolvers.current.splice(idx, 1);
+          resolver(undefined);
+        }, 2500);
+        pendingInsertResolvers.current.push(resolver);
+        send({ type: "insert-result-image", payload });
+      }),
+    []
+  );
+
+  const countOtherPageImages = useCallback(
+    (excludeNodeId?: string, excludeNodeIds?: string[]): Promise<{ count: number; items: PageImageCandidate[] }> => {
+      if (typeof window !== "undefined" && window.parent === window) {
+        return Promise.resolve({ count: 0, items: [] });
+      }
+      const requestId = `page_imgs_${++reqCounter}_${Date.now()}`;
+      return new Promise((resolve) => {
+        const timer = setTimeout(() => {
+          pendingPageImageCounts.current.delete(requestId);
+          resolve({ count: 0, items: [] });
+        }, 4000);
+        pendingPageImageCounts.current.set(requestId, (res) => {
+          clearTimeout(timer);
+          resolve(res);
+        });
+        send({ type: "count-other-page-images", requestId, excludeNodeId, excludeNodeIds });
+      });
+    },
+    []
+  );
+
+  const closePlugin = useCallback(() => {
+    send({ type: "close-plugin" });
+  }, []);
 
   const requestPreview = useCallback(() => send({ type: "request-preview" }), []);
   const requestUserIdRetry = useCallback(() => send({ type: "request-user-id" }), []);
@@ -461,6 +526,8 @@ export function PluginBridgeProvider({ children }: { children: ReactNode }) {
   const bridge: PluginBridge = {
     exportSelectedImage,
     insertResultImage,
+    countOtherPageImages,
+    closePlugin,
     requestPreview,
     requestUserIdRetry,
     openExternal,

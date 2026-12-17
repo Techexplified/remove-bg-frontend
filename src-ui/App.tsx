@@ -31,6 +31,7 @@ import { HistoryScreen } from "./features/history/HistoryScreen";
 import { PlaygroundScreen } from "./features/playground/PlaygroundScreen";
 import { ExitIntentQuestion } from "./shared/components/feedback/ExitIntentQuestion";
 import { ReviewPrompt } from "./shared/components/feedback/ReviewPrompt";
+import { ExitFeedbackModal } from "./shared/components/modals/ExitFeedbackModal";
 import { PluginBridgeProvider, usePluginBridgeContext } from "./shared/context/PluginBridgeContext";
 import { useCheckoutWatcher } from "./shared/hooks/useCheckoutWatcher";
 import { loadPlanStatus, deductCredits } from "./app/slices/statusSlice";
@@ -737,6 +738,7 @@ function AppReady() {
       <CheckoutOverlay />
 
       <ExitIntentQuestion />
+      <ExitFeedbackModal />
       <ReviewPrompt openExternal={bridge.openExternal} />
 
       {modal.kind === "frozen_topup" && <FrozenTopUpModal />}

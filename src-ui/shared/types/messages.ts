@@ -19,7 +19,8 @@ export type PluginToUIMessage =
   | { type: "selection-changed"; payload: SelectionInfo }
   | { type: "export-success"; payload: Uint8Array }
   | { type: "export-error"; payload: string }
-  | { type: "insert-success" }
+  | { type: "insert-success"; nodeId?: string }
+  | { type: "other-page-images-result"; requestId: string; count: number; items: Array<{ id: string; name: string; width: number; height: number }> }
   | { type: "figma-user-id"; payload: string | null; displayName?: string; cachedStatus?: unknown }
   | { type: "cached-plan-status"; payload: unknown }
   | { type: "list-selection-result"; payload: SelectionNodeRef[] }
@@ -57,6 +58,7 @@ export type UIToPluginMessage =
   | { type: "notify"; payload: string }
   | { type: "resize-window"; width: number; height: number }
   | { type: "close-plugin" }
+  | { type: "count-other-page-images"; requestId: string; excludeNodeId?: string; excludeNodeIds?: string[] }
   | { type: "request-history-list" }
   | { type: "save-history-item"; payload: HistoryMetaItem; highResBytes?: Uint8Array }
   | { type: "request-history-image-bytes"; requestId: string; id: string }

@@ -1,6 +1,7 @@
 import { createSlice, PayloadAction } from "@reduxjs/toolkit";
 import type { SectionId, ModalKind, Toast, ProcessingState } from "../../shared/types/features";
-import type { FeatureId, PackId } from "../../shared/types/api";
+import type { FeatureId, PackId, ExitFeedbackTrigger } from "../../shared/types/api";
+import type { EditTab } from "../../features/edit-studio/types";
 
 interface CheckoutOverlay {
   visible: boolean;
@@ -38,6 +39,8 @@ interface UIState {
   showExitIntent: boolean;  // set true when paywall dismissed without upgrade
   previewReturnSection?: SectionId;
   editReturnSection?: SectionId;
+  initialEditTab: EditTab | null;
+  exitFeedbackPrompt: { trigger: ExitFeedbackTrigger; returnToSection?: SectionId } | null;
 }
 
 const initialState: UIState = {
@@ -62,6 +65,8 @@ const initialState: UIState = {
   showExitIntent: false,
   previewReturnSection: "features",
   editReturnSection: "features",
+  initialEditTab: null,
+  exitFeedbackPrompt: null,
 };
 
 const uiSlice = createSlice({
@@ -109,6 +114,18 @@ const uiSlice = createSlice({
     setPreviewReturnSection: (s, a: PayloadAction<SectionId | undefined>) => {
       s.previewReturnSection = a.payload;
     },
+    setInitialEditTab: (s, a: PayloadAction<EditTab | null>) => {
+      s.initialEditTab = a.payload;
+    },
+    openExitFeedback: (
+      s,
+      a: PayloadAction<{ trigger: ExitFeedbackTrigger; returnToSection?: SectionId }>
+    ) => {
+      s.exitFeedbackPrompt = a.payload;
+    },
+    closeExitFeedback: (s) => {
+      s.exitFeedbackPrompt = null;
+    },
   },
 });
 
@@ -126,5 +143,8 @@ export const {
   incrementUseCount,
   setShowExitIntent,
   setPreviewReturnSection,
+  setInitialEditTab,
+  openExitFeedback,
+  closeExitFeedback,
 } = uiSlice.actions;
 export default uiSlice.reducer;

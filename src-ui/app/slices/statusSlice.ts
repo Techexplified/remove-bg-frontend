@@ -114,6 +114,7 @@ const statusSlice = createSlice({
           s.data[poolKey] = Math.max(0, s.data[poolKey] - remaining);
           s.topupDeductedCount = (s.topupDeductedCount || 0) + remaining;
         }
+        s.data.creditsUsedTotal = (s.data.creditsUsedTotal ?? 0) + amount;
         saveCachedPlanStatus(s.data);
       }
     },
@@ -151,6 +152,13 @@ const statusSlice = createSlice({
             }
           }
         }
+        s.data.creditsUsedTotal = Math.max(0, (s.data.creditsUsedTotal ?? 0) - amount);
+        saveCachedPlanStatus(s.data);
+      }
+    },
+    markExitFeedbackShown: (s) => {
+      if (s.data) {
+        s.data.exitFeedbackShown = true;
         saveCachedPlanStatus(s.data);
       }
     },
@@ -185,5 +193,5 @@ const statusSlice = createSlice({
   },
 });
 
-export const { setPlanStatus, deductCredits, refundCredits } = statusSlice.actions;
+export const { setPlanStatus, deductCredits, refundCredits, markExitFeedbackShown } = statusSlice.actions;
 export default statusSlice.reducer;
